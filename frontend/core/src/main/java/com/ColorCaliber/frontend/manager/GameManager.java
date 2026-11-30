@@ -30,6 +30,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public static final float ARENA_HEIGHT = 800f;
     public static final int MAX_ROUNDS = 3;
     public static final int WEAPON_UPGRADE_THRESHOLD = 999;
+    public static final float LEVEL_1_BPM = 100f;
+    public static final float BPM_INCREMENT_PER_LEVEL = 10f;
+    public static final int BEAT_SUBDIVISIONS = 2;
 
     private static GameManager instance;
 
@@ -37,6 +40,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private GameState gameState;
     private final Player player;
     private final ColourGridArena gridArena;
+    private final BeatTracker beatTracker;
     private final SynthwaveBackground synthwaveBackground;
     private final BulletPool bulletPool;
     private final EnemyPool enemyPool;
@@ -65,6 +69,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.bulletPool = new BulletPool();
         this.enemyPool = new EnemyPool();
         this.gridArena = new ColourGridArena(ARENA_WIDTH, ARENA_HEIGHT);
+        this.beatTracker = new BeatTracker(LEVEL_1_BPM, BEAT_SUBDIVISIONS, 0f);
+        this.beatTracker.addListener(this.gridArena);
         this.synthwaveBackground = new SynthwaveBackground();
         this.player = new Player(ARENA_WIDTH * 0.5f - 16f, 220f, ARENA_WIDTH, ARENA_HEIGHT);
         this.bestCompletionTime = -1f;
@@ -108,6 +114,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.roundBannerTimer = 0f;
         bulletPool.freeAll();
         enemyPool.freeAll();
+
+        float roundBpm = LEVEL_1_BPM + (this.currentRound - 1) * BPM_INCREMENT_PER_LEVEL;
+        beatTracker.setBpm(roundBpm);
 
         gridArena.generatePatternForRound(this.currentRound, player.getCenterX(), player.getCenterY());
 
@@ -267,6 +276,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public void updateGameplay(float delta) {
         elapsedTime += delta;
 
+        beatTracker.update(delta, AudioManager.getInstance());
         gridArena.update(delta, player, this);
         if (getGameState() != GameState.PLAYING) {
             return;
@@ -475,6 +485,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public ColourGridArena getGridArena() {
         return gridArena;
+    }
+
+    public BeatTracker getBeatTracker() {
+        return beatTracker;
     }
 
     public SynthwaveBackground getSynthwaveBackground() {
