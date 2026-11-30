@@ -77,7 +77,7 @@ public class WalkingAnimationTest extends ApplicationAdapter {
     // Dodge Roll state & parameters
     public static final float ROLL_DISTANCE_TILES = 1.5f;
     public static final float ROLL_DURATION = 0.26f;
-    public static final float ROLL_COOLDOWN = 0.10f;
+    public static final float ROLL_COOLDOWN = 1.25f;
 
     private boolean isDodgeRolling = false;
     private float rollTimer = 0f;

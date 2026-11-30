@@ -16,6 +16,7 @@ public class ColourGridArena {
     public static final int DEFAULT_COLS = 19;
     public static final int DEFAULT_ROWS = 19;
     public static final int TOTAL_DIAMONDS_PER_ROUND = 20;
+    public static final int SIMULTANEOUS_DIAMONDS = 5;
 
     private static final float SWEEP_BPM = 74f;
     private static final float BEATS_PER_SWEEP = 4f;
@@ -46,7 +47,7 @@ public class ColourGridArena {
     private float sweepSpeedMultiplier;
 
     private int diamondsCollected;
-    private GridCell activeDiamondCell;
+    private final List<GridCell> activeDiamondCells;
 
     public interface BlueGridListener {
         void onBlueGridCollected();
@@ -99,6 +100,7 @@ public class ColourGridArena {
 
         this.dotMatrixWalls = new DotMatrixWalls(cols, rows, originX, originY, TILE_WIDTH, TILE_HEIGHT);
         this.fallingRedAttacks = new ArrayList<FallingRedAttack>();
+        this.activeDiamondCells = new ArrayList<GridCell>();
 
         this.currentRound = 1;
         this.sweepSpeedMultiplier = 1.0f;
@@ -139,44 +141,66 @@ public class ColourGridArena {
 
         resetSweepState();
         this.diamondsCollected = 0;
-        this.activeDiamondCell = null;
-        spawnNextDiamond(playerCenterX, playerCenterY);
+        this.activeDiamondCells.clear();
+        spawnMissingDiamonds(playerCenterX, playerCenterY);
         applyActiveRedSweep();
     }
 
-    private void spawnNextDiamond(float avoidWorldX, float avoidWorldY) {
-        if (diamondsCollected >= TOTAL_DIAMONDS_PER_ROUND) {
-            activeDiamondCell = null;
-            return;
+    private void spawnMissingDiamonds(float avoidWorldX, float avoidWorldY) {
+        while (activeDiamondCells.size() < SIMULTANEOUS_DIAMONDS
+                && (diamondsCollected + activeDiamondCells.size()) < TOTAL_DIAMONDS_PER_ROUND) {
+            if (!spawnSingleDiamond(avoidWorldX, avoidWorldY)) {
+                break;
+            }
         }
+    }
 
+    private boolean spawnSingleDiamond(float avoidWorldX, float avoidWorldY) {
         GridCell avoidCell = getCellAt(avoidWorldX, avoidWorldY);
 
-        for (int attempt = 0; attempt < 100; attempt++) {
+        for (int attempt = 0; attempt < 120; attempt++) {
             int c = MathUtils.random(0, cols - 1);
             int r = MathUtils.random(0, rows - 1);
             GridCell candidate = cells[c][r];
-            if (candidate.getBaseType() == GridType.GREEN) {
+            if (candidate.getBaseType() == GridType.GREEN || candidate.getBaseType() == GridType.DIAMOND) {
                 continue;
             }
             if (avoidCell != null && candidate == avoidCell) {
                 continue;
             }
+            // Prefer spacing diamonds apart for the first 80 attempts so they scatter nicely
+            if (attempt < 80 && isNearActiveDiamond(c, r, 4)) {
+                continue;
+            }
             candidate.setPatternType(GridType.DIAMOND);
-            activeDiamondCell = candidate;
-            return;
+            activeDiamondCells.add(candidate);
+            return true;
         }
 
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
                 GridCell candidate = cells[c][r];
-                if (candidate.getBaseType() != GridType.GREEN && candidate != avoidCell) {
+                if (candidate.getBaseType() != GridType.GREEN
+                        && candidate.getBaseType() != GridType.DIAMOND
+                        && candidate != avoidCell) {
                     candidate.setPatternType(GridType.DIAMOND);
-                    activeDiamondCell = candidate;
-                    return;
+                    activeDiamondCells.add(candidate);
+                    return true;
                 }
             }
         }
+        return false;
+    }
+
+    private boolean isNearActiveDiamond(int col, int row, int minManhattanDist) {
+        for (int i = 0; i < activeDiamondCells.size(); i++) {
+            GridCell existing = activeDiamondCells.get(i);
+            int dist = Math.abs(col - existing.getCol()) + Math.abs(row - existing.getRow());
+            if (dist < minManhattanDist) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void setRegion(int startCol, int startRow, int widthCols, int heightRows, GridType type) {
@@ -206,15 +230,16 @@ public class ColourGridArena {
             }
         }
 
-        if (feetCell != null && feetCell == activeDiamondCell) {
-            activeDiamondCell.setPatternType(GridType.NORMAL);
-            activeDiamondCell = null;
+        if (feetCell != null && activeDiamondCells.remove(feetCell)) {
+            feetCell.setPatternType(GridType.NORMAL);
             diamondsCollected++;
+            int roundBeforeNotify = this.currentRound;
             if (listener != null) {
                 listener.onDiamondCollected(diamondsCollected, TOTAL_DIAMONDS_PER_ROUND);
             }
-            if (diamondsCollected < TOTAL_DIAMONDS_PER_ROUND) {
-                spawnNextDiamond(player.getCenterX(), player.getY() + 4f);
+            // Only replenish diamonds if we are still in the same round (round transition already reset & spawned)
+            if (this.currentRound == roundBeforeNotify && diamondsCollected < TOTAL_DIAMONDS_PER_ROUND) {
+                spawnMissingDiamonds(player.getCenterX(), player.getY() + 4f);
             }
             applyActiveRedSweep();
         }

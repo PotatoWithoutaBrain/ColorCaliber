@@ -19,6 +19,13 @@ import java.util.List;
 
 public class PlayingState implements GameState {
 
+    private static final float HUD_BAR_X = 24f;
+    private static final float HP_BAR_Y = GameManager.WORLD_HEIGHT - 46f;
+    private static final float HUD_BAR_W = 240f;
+    private static final float HP_BAR_H = 22f;
+    private static final float DASH_BAR_Y = HP_BAR_Y - 82f;
+    private static final float DASH_BAR_H = 18f;
+
     private final GameManager gameManager;
 
     public PlayingState(GameManager gameManager) {
@@ -115,20 +122,40 @@ public class PlayingState implements GameState {
     @Override
     public void renderUiShapes(ShapeRenderer shapeRenderer) {
         Player player = gameManager.getPlayer();
-        float hudBarX = 24f;
-        float hudBarY = GameManager.WORLD_HEIGHT - 46f;
-        float hudBarW = 240f;
-        float hudBarH = 22f;
         float hpRatio = player.getMaxHp() > 0f
             ? MathUtils.clamp(player.getHp() / player.getMaxHp(), 0f, 1f)
             : 0f;
 
         shapeRenderer.setColor(0.08f, 0.09f, 0.12f, 0.9f);
-        shapeRenderer.rect(hudBarX - 2f, hudBarY - 2f, hudBarW + 4f, hudBarH + 4f);
+        shapeRenderer.rect(HUD_BAR_X - 2f, HP_BAR_Y - 2f, HUD_BAR_W + 4f, HP_BAR_H + 4f);
         shapeRenderer.setColor(0.25f, 0.08f, 0.08f, 0.9f);
-        shapeRenderer.rect(hudBarX, hudBarY, hudBarW, hudBarH);
+        shapeRenderer.rect(HUD_BAR_X, HP_BAR_Y, HUD_BAR_W, HP_BAR_H);
         shapeRenderer.setColor(1f - hpRatio * 0.75f, 0.2f + hpRatio * 0.75f, 0.25f, 1f);
-        shapeRenderer.rect(hudBarX, hudBarY, hudBarW * hpRatio, hudBarH);
+        shapeRenderer.rect(HUD_BAR_X, HP_BAR_Y, HUD_BAR_W * hpRatio, HP_BAR_H);
+
+        // Dash cooldown bar
+        float cooldownRemaining = player.getRollCooldownTimer();
+        float dashRatio;
+        if (player.isDodgeRolling()) {
+            dashRatio = 1f - player.getRollProgress();
+        } else if (cooldownRemaining > 0f) {
+            dashRatio = MathUtils.clamp(1f - (cooldownRemaining / Player.ROLL_COOLDOWN), 0f, 1f);
+        } else {
+            dashRatio = 1f;
+        }
+
+        shapeRenderer.setColor(0.08f, 0.09f, 0.12f, 0.9f);
+        shapeRenderer.rect(HUD_BAR_X - 2f, DASH_BAR_Y - 2f, HUD_BAR_W + 4f, DASH_BAR_H + 4f);
+        shapeRenderer.setColor(0.08f, 0.14f, 0.22f, 0.9f);
+        shapeRenderer.rect(HUD_BAR_X, DASH_BAR_Y, HUD_BAR_W, DASH_BAR_H);
+        if (player.isDodgeRolling()) {
+            shapeRenderer.setColor(0.70f, 0.95f, 1.0f, 1f);
+        } else if (cooldownRemaining > 0f) {
+            shapeRenderer.setColor(0.18f, 0.50f, 0.78f, 1f);
+        } else {
+            shapeRenderer.setColor(0.20f, 0.88f, 1.0f, 1f);
+        }
+        shapeRenderer.rect(HUD_BAR_X, DASH_BAR_Y, HUD_BAR_W * dashRatio, DASH_BAR_H);
     }
 
     @Override
@@ -137,19 +164,29 @@ public class PlayingState implements GameState {
 
         font.setColor(Color.WHITE);
         font.getData().setScale(1.1f);
-        float hudBarX = 24f;
-        float hudBarY = GameManager.WORLD_HEIGHT - 46f;
         String hpText = "HP: " + (int) Math.ceil(player.getHp()) + " / " + (int) player.getMaxHp();
-        font.draw(spriteBatch, hpText, hudBarX + 8f, hudBarY + 17f);
+        font.draw(spriteBatch, hpText, HUD_BAR_X + 8f, HP_BAR_Y + 17f);
 
         font.getData().setScale(1.15f);
         font.setColor(0.35f, 0.92f, 1f, 1f);
         String diamondText = "Diamonds: " + gameManager.getDiamondsCollected() + " / " + gameManager.getTotalDiamonds();
-        font.draw(spriteBatch, diamondText, hudBarX, hudBarY - 12f);
+        font.draw(spriteBatch, diamondText, HUD_BAR_X, HP_BAR_Y - 12f);
 
         font.setColor(Color.GOLD);
         String scoreText = "Score: " + gameManager.getScore();
-        font.draw(spriteBatch, scoreText, hudBarX, hudBarY - 36f);
+        font.draw(spriteBatch, scoreText, HUD_BAR_X, HP_BAR_Y - 36f);
+
+        font.getData().setScale(0.95f);
+        font.setColor(Color.WHITE);
+        String dashText;
+        if (player.isDodgeRolling()) {
+            dashText = "DASHING...";
+        } else if (player.getRollCooldownTimer() > 0f) {
+            dashText = String.format("DASH: %.2fs", player.getRollCooldownTimer());
+        } else {
+            dashText = "DASH: READY";
+        }
+        font.draw(spriteBatch, dashText, HUD_BAR_X + 8f, DASH_BAR_Y + 14f);
 
         font.getData().setScale(1.2f);
         font.setColor(1.0f, 0.835f, 0.310f, 1f);
