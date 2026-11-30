@@ -169,6 +169,14 @@ public class AudioManager implements Disposable {
         }
     }
 
+    public boolean isMusicPlaying() {
+        return currentMusic != null && currentMusic.isPlaying();
+    }
+
+    public float getMusicPosition() {
+        return currentMusic != null ? currentMusic.getPosition() : 0f;
+    }
+
     // --- Volume & Settings ---
 
     public void setSfxVolume(float volume) {

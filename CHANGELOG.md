@@ -5,6 +5,18 @@ Please track your progress here so that your contributions are clear
 Add an entry when you changed something ya, don't forget the date
 Lock in
 
+## \[30-11-2026\] - Joses - Beat-Synced Red Tile Movement (Observer Pattern)
+    
+### Added
+             
+* Added `BeatListener` observer interface and `BeatTracker` publisher in `frontend/core/src/main/java/com/ColorCaliber/frontend/manager/` to track song beats from live music playback with loop detection, BPM re-anchoring, and beat subdivisions.                                                                                            
+* Added `isMusicPlaying()` and `getMusicPosition()` helpers to `AudioManager` to expose the live music clock.
+    
+### Changed
+              
+* Updated `ColourGridArena` to implement `BeatListener`, replacing continuous red sweep and falling red attack movement with discrete per-beat tile stepping synced to the music.
+* Wired `BeatTracker` into `GameManager` with `LEVEL_1_BPM = 100f`, `BPM_INCREMENT_PER_LEVEL = 10f` (100 / 110 / 120 BPM across Levels 1–3), and `BEAT_SUBDIVISIONS = 2` (half-beat / 2× update speed).
+  
 ## \[30-11-2026\] - Dash Cooldown, HUD Bar & Diamond Spawning
 
 ### Added

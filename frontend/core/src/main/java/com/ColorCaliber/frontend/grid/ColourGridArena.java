@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend.grid;
 
 import com.ColorCaliber.frontend.entity.Entity;
 import com.ColorCaliber.frontend.entity.Player;
+import com.ColorCaliber.frontend.manager.BeatListener;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 
@@ -9,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-public class ColourGridArena {
+public class ColourGridArena implements BeatListener {
     public static final float TILE_WIDTH = 64f;
     public static final float TILE_HEIGHT = 32f;
     public static final float PLATFORM_DEPTH = 22f;
@@ -18,13 +19,6 @@ public class ColourGridArena {
     public static final int TOTAL_DIAMONDS_PER_ROUND = 20;
     public static final int SIMULTANEOUS_DIAMONDS = 5;
 
-    private static final float SWEEP_BPM = 74f;
-    private static final float BEATS_PER_SWEEP = 4f;
-    private static final float SWEEP_HALF_WIDTH = 0.5f;
-    private static final float SWEEP_DISTANCE = (DEFAULT_COLS - 1) + (DEFAULT_ROWS - 1) + 2f * SWEEP_HALF_WIDTH;
-    private static final float SWEEP_SPEED = SWEEP_DISTANCE / (BEATS_PER_SWEEP * (60f / SWEEP_BPM));
-
-    private static final float FALLING_ATTACK_SPEED = 10.5f;
     private static final int FALLING_ATTACK_TRAIL_LENGTH = 3;
 
     private final int cols;
@@ -43,8 +37,7 @@ public class ColourGridArena {
     private String currentPatternName;
 
     private boolean verticalSweepTurn;
-    private float sweepPosition;
-    private float sweepSpeedMultiplier;
+    private int sweepStep;
 
     private int diamondsCollected;
     private final List<GridCell> activeDiamondCells;
@@ -75,6 +68,7 @@ public class ColourGridArena {
             int clampedLane = MathUtils.clamp(laneIndex, 0, maxLane);
             float startPos = fromLeftWall ? (rows - 1f) : (cols - 1f);
             fallingRedAttacks.add(new FallingRedAttack(fromLeftWall, clampedLane, startPos, FALLING_ATTACK_TRAIL_LENGTH));
+            applyActiveRedSweep();
         }
     };
 
@@ -103,14 +97,13 @@ public class ColourGridArena {
         this.activeDiamondCells = new ArrayList<GridCell>();
 
         this.currentRound = 1;
-        this.sweepSpeedMultiplier = 1.0f;
         this.currentPatternName = "Isometric Stage: Alternating Red Sweeps";
         resetSweepState();
     }
 
     private void resetSweepState() {
         this.verticalSweepTurn = true;
-        this.sweepPosition = -(rows - 1) - SWEEP_HALF_WIDTH;
+        this.sweepStep = -(rows - 1);
     }
 
     public void generatePatternForRound(int round, float playerCenterX, float playerCenterY) {
@@ -118,13 +111,10 @@ public class ColourGridArena {
         this.fallingRedAttacks.clear();
 
         if (this.currentRound == 2) {
-            this.sweepSpeedMultiplier = 1.15f;
             this.currentPatternName = "Level 2: Accelerated Red Sweeps";
         } else if (this.currentRound >= 3) {
-            this.sweepSpeedMultiplier = 1.0f;
             this.currentPatternName = "Level 3: Wall Invaders & Falling Red Attacks";
         } else {
-            this.sweepSpeedMultiplier = 1.0f;
             this.currentPatternName = "Level 1: Alternating Red Sweeps";
         }
 
@@ -221,8 +211,6 @@ public class ColourGridArena {
         int playerRow = (feetCell != null) ? feetCell.getRow() : -1;
 
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
-        updateFallingRedAttacks(delta);
-        updateRedSweep(delta);
 
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
@@ -260,39 +248,38 @@ public class ColourGridArena {
         dotMatrixWalls.update(delta, -1, -1, null);
     }
 
-    private void updateFallingRedAttacks(float delta) {
+    @Override
+    public void onBeat(int beatIndex) {
+        stepFallingRedAttacksOnBeat();
+        stepRedSweepOnBeat();
+        applyActiveRedSweep();
+    }
+
+    private void stepFallingRedAttacksOnBeat() {
         Iterator<FallingRedAttack> it = fallingRedAttacks.iterator();
         while (it.hasNext()) {
             FallingRedAttack attack = it.next();
-            attack.headPos -= FALLING_ATTACK_SPEED * delta;
-            if (attack.headPos + attack.trailLength < -0.5f) {
+            attack.headPos -= 1f;
+            if (attack.headPos + attack.trailLength < 0f) {
                 it.remove();
             }
         }
     }
 
-    private void updateRedSweep(float delta) {
-        float effectiveSpeed = SWEEP_SPEED * sweepSpeedMultiplier;
-
+    private void stepRedSweepOnBeat() {
         if (verticalSweepTurn) {
-            sweepPosition += effectiveSpeed * delta;
-            float maxDiagX = (cols - 1) + SWEEP_HALF_WIDTH;
-            if (sweepPosition > maxDiagX) {
-                float overshoot = sweepPosition - maxDiagX;
+            sweepStep++;
+            if (sweepStep > cols - 1) {
                 verticalSweepTurn = false;
-                sweepPosition = (cols - 1) + (rows - 1) + SWEEP_HALF_WIDTH - overshoot;
+                sweepStep = (cols - 1) + (rows - 1);
             }
         } else {
-            sweepPosition -= effectiveSpeed * delta;
-            float minDiagY = -SWEEP_HALF_WIDTH;
-            if (sweepPosition < minDiagY) {
-                float overshoot = minDiagY - sweepPosition;
+            sweepStep--;
+            if (sweepStep < 0) {
                 verticalSweepTurn = true;
-                sweepPosition = -(rows - 1) - SWEEP_HALF_WIDTH + overshoot;
+                sweepStep = -(rows - 1);
             }
         }
-
-        applyActiveRedSweep();
     }
 
     private void applyActiveRedSweep() {
@@ -304,8 +291,8 @@ public class ColourGridArena {
                     continue;
                 }
 
-                float cellCoord = verticalSweepTurn ? (c - r) : (c + r);
-                if (Math.abs(cellCoord - sweepPosition) <= SWEEP_HALF_WIDTH) {
+                int cellCoord = verticalSweepTurn ? (c - r) : (c + r);
+                if (cellCoord == sweepStep) {
                     cell.setCurrentType(GridType.RED);
                 } else {
                     cell.revertToBaseType();
