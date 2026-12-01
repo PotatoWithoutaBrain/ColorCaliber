@@ -81,9 +81,9 @@ public class Main extends ApplicationAdapter {
     public void render() {
         float delta = Math.min(Gdx.graphics.getDeltaTime(), MAX_DELTA);
 
-        updateCameraParallax(delta);
         processInput();
         update(delta);
+        updateCameraParallax(delta);
         renderGame();
     }
 
@@ -95,7 +95,7 @@ public class Main extends ApplicationAdapter {
         float targetOffsetX = player.getCenterX() - arenaCenterX;
         float targetOffsetY = player.getCenterY() - arenaCenterY;
 
-        float lerpAlpha = Math.min(1f, delta * 5.0f);
+        float lerpAlpha = 1f - (float) Math.exp(-5.0f * delta);
         smoothParallaxX = MathUtils.lerp(smoothParallaxX, targetOffsetX, lerpAlpha);
         smoothParallaxY = MathUtils.lerp(smoothParallaxY, targetOffsetY, lerpAlpha);
 

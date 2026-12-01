@@ -2,7 +2,9 @@ package com.ColorCaliber.frontend.entity;
 
 import com.ColorCaliber.frontend.animation.DirectionalAnimation;
 import com.ColorCaliber.frontend.pool.BulletPool;
+import com.ColorCaliber.frontend.weapon.ShotgunWeapon;
 import com.ColorCaliber.frontend.weapon.SimpleWeapon;
+import com.ColorCaliber.frontend.weapon.SmgWeapon;
 import com.ColorCaliber.frontend.weapon.Weapon;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
@@ -22,6 +24,8 @@ import com.badlogic.gdx.utils.Disposable;
 public class Player extends Entity implements Disposable {
     private static final float DEFAULT_SIZE = 32f;
     private static final float BASE_SPEED = 240f;
+    private static final float MOVE_ACCEL = 22f;
+    private static final float MOVE_DECEL = 18f;
     private static final float SPRITE_RENDER_SIZE = 48f;
 
     private static final float ISO_TILE_WIDTH = 64f;
@@ -37,13 +41,15 @@ public class Player extends Entity implements Disposable {
     private float targetY;
     private float moveDirX;
     private float moveDirY;
+    private float velX;
+    private float velY;
     private boolean shootJustPressed;
     private boolean shootHeld;
 
     // Dodge Roll state & parameters
     public static final float ROLL_DISTANCE_TILES = 1.5f;
     public static final float ROLL_DURATION = 0.24f;
-    public static final float ROLL_COOLDOWN = 1.25f;
+    public static final float ROLL_COOLDOWN = 0.25f;
     public static final float SCREEN_Y_DASH_MULTIPLIER = 1.35f;
 
     private final Vector2 dashDir = new Vector2();
@@ -112,6 +118,8 @@ public class Player extends Entity implements Disposable {
         this.redGridDamageTimer = 0f;
         this.moveDirX = 0f;
         this.moveDirY = 0f;
+        this.velX = 0f;
+        this.velY = 0f;
         this.aimAngleRad = MathUtils.PI * 0.5f;
         this.targetX = startX;
         this.targetY = startY + 100f;
@@ -280,11 +288,27 @@ public class Player extends Entity implements Disposable {
                 y = rollTargetY;
                 isDodgeRolling = false;
                 rollCooldownTimer = ROLL_COOLDOWN;
+                velX = moveDirX * BASE_SPEED * speedMultiplier * 0.6f;
+                velY = moveDirY * BASE_SPEED * speedMultiplier * 0.6f;
             }
         } else {
-            // Controllable ground movement
-            x += moveDirX * BASE_SPEED * speedMultiplier * delta;
-            y += moveDirY * BASE_SPEED * speedMultiplier * delta;
+            // Smooth, responsive velocity damping for fluid ground movement
+            float targetVelX = moveDirX * BASE_SPEED * speedMultiplier;
+            float targetVelY = moveDirY * BASE_SPEED * speedMultiplier;
+            boolean hasInput = (Math.abs(moveDirX) > 0.01f || Math.abs(moveDirY) > 0.01f);
+            float rate = hasInput ? MOVE_ACCEL : MOVE_DECEL;
+            float blend = 1f - (float) Math.exp(-rate * delta);
+
+            velX = MathUtils.lerp(velX, targetVelX, blend);
+            velY = MathUtils.lerp(velY, targetVelY, blend);
+
+            if (!hasInput && velX * velX + velY * velY < 4f) {
+                velX = 0f;
+                velY = 0f;
+            }
+
+            x += velX * delta;
+            y += velY * delta;
         }
 
         x = MathUtils.clamp(x, 0f, arenaWidth - width);
@@ -301,7 +325,7 @@ public class Player extends Entity implements Disposable {
             } else {
                 float aimDx = targetX - getCenterX();
                 float aimDy = targetY - getCenterY();
-                directionalAnimation.update(delta, moveDirX, moveDirY, aimDx, aimDy);
+                directionalAnimation.update(delta, velX, velY, aimDx, aimDy);
             }
         }
 
@@ -348,12 +372,19 @@ public class Player extends Entity implements Disposable {
     }
 
     public void chooseShotgun() {
+        this.weapon = new ShotgunWeapon();
+        this.weaponUpgraded = true;
     }
 
     public void chooseSmg() {
+        this.weapon = new SmgWeapon();
+        this.weaponUpgraded = true;
     }
 
     public void upgradeCurrentWeaponLevel() {
+        if (this.weapon != null) {
+            this.weapon.upgradeLevel();
+        }
     }
 
     /**

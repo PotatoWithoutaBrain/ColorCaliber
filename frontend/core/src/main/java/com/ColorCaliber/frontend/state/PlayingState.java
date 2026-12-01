@@ -60,7 +60,7 @@ public class PlayingState implements GameState {
         gameManager.getPlayer().setInput(moveX, moveY, mouseWorldPos.x, mouseWorldPos.y,
             shootJustPressed, shootHeld, dodgeRollPressed);
 
-        if (gameManager.isWeaponChoiceAvailable()) {
+        if (gameManager.isWeaponShopUnlocked() || gameManager.isWeaponChoiceAvailable()) {
             if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) {
                 gameManager.selectWeaponUpgrade(1);
             } else if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2)) {
@@ -75,8 +75,10 @@ public class PlayingState implements GameState {
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F3)) {
             gameManager.jumpToLevel(3);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F4)) {
-            gameManager.onPlayerDeath();
+            gameManager.jumpToLevel(4);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
+            gameManager.onPlayerDeath();
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.F6)) {
             gameManager.onVictory();
         }
     }
@@ -169,7 +171,7 @@ public class PlayingState implements GameState {
 
         font.getData().setScale(1.15f);
         font.setColor(0.35f, 0.92f, 1f, 1f);
-        String diamondText = "Diamonds: " + gameManager.getDiamondsCollected() + " / " + gameManager.getTotalDiamonds();
+        String diamondText = "Diamonds: " + gameManager.getGlobalDiamonds();
         font.draw(spriteBatch, diamondText, HUD_BAR_X, HP_BAR_Y - 12f);
 
         font.setColor(Color.GOLD);
@@ -188,11 +190,38 @@ public class PlayingState implements GameState {
         }
         font.draw(spriteBatch, dashText, HUD_BAR_X + 8f, DASH_BAR_Y + 14f);
 
+        font.getData().setScale(0.95f);
+        font.setColor(0.85f, 0.90f, 1f, 1f);
+        font.draw(spriteBatch, "Weapon: " + player.getWeapon().getName(), HUD_BAR_X, DASH_BAR_Y - 12f);
+
+        if (gameManager.isWeaponShopUnlocked()) {
+            font.getData().setScale(1.05f);
+            boolean canAfford = gameManager.canBuyWeapon();
+            if (canAfford) {
+                font.setColor(0.35f, 1f, 0.72f, 1f);
+            } else {
+                font.setColor(0.70f, 0.76f, 0.86f, 0.9f);
+            }
+            String shopText = "GUN SHOP: [1] Shotgun (" + GameManager.SHOTGUN_COST
+                + " Diamonds)  |  [2] SMG (" + GameManager.SMG_COST + " Diamonds)";
+            glyphLayout.setText(font, shopText);
+            float shopX = (GameManager.WORLD_WIDTH - glyphLayout.width) * 0.5f;
+            font.draw(spriteBatch, shopText, shopX, 34f);
+        }
+
         font.getData().setScale(1.2f);
         font.setColor(1.0f, 0.835f, 0.310f, 1f);
         String levelText = "LVL " + gameManager.getCurrentRound() + " / " + GameManager.MAX_ROUNDS;
         glyphLayout.setText(font, levelText);
         font.draw(spriteBatch, levelText, GameManager.WORLD_WIDTH - glyphLayout.width - 24f, GameManager.WORLD_HEIGHT - 26f);
+
+        String waveText = gameManager.getCurrentWaveLabel();
+        if (waveText != null && !waveText.isEmpty()) {
+            font.getData().setScale(0.95f);
+            font.setColor(0.95f, 0.45f, 0.55f, 1f);
+            glyphLayout.setText(font, waveText);
+            font.draw(spriteBatch, waveText, GameManager.WORLD_WIDTH - glyphLayout.width - 24f, GameManager.WORLD_HEIGHT - 54f);
+        }
 
         String notification = gameManager.getStatusNotification();
         if (notification != null) {

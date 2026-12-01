@@ -2,7 +2,6 @@ package com.ColorCaliber.frontend.manager;
 
 import com.ColorCaliber.frontend.entity.Bullet;
 import com.ColorCaliber.frontend.entity.Enemy;
-import com.ColorCaliber.frontend.entity.Enemy.EnemyType;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.grid.ColourGridArena;
 import com.ColorCaliber.frontend.pool.BulletPool;
@@ -11,8 +10,9 @@ import com.ColorCaliber.frontend.state.GameOverState;
 import com.ColorCaliber.frontend.state.GameStateManager;
 import com.ColorCaliber.frontend.state.PlayingState;
 import com.ColorCaliber.frontend.state.VictoryState;
+import com.ColorCaliber.frontend.state.round.RoundManager;
+import com.ColorCaliber.frontend.state.wave.WaveManager;
 import com.ColorCaliber.frontend.visual.SynthwaveBackground;
-import com.badlogic.gdx.math.MathUtils;
 
 import java.util.List;
 
@@ -28,8 +28,11 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public static final float WORLD_HEIGHT = 720f;
     public static final float ARENA_WIDTH = 1200f;
     public static final float ARENA_HEIGHT = 800f;
-    public static final int MAX_ROUNDS = 3;
+    public static final int MAX_ROUNDS = 4;
     public static final int WEAPON_UPGRADE_THRESHOLD = 999;
+    public static final int WEAPON_SHOP_UNLOCK_ROUND = 3;
+    public static final int SHOTGUN_COST = 30;
+    public static final int SMG_COST = 30;
     public static final float LEVEL_1_BPM = 100f;
     public static final float BPM_INCREMENT_PER_LEVEL = 10f;
     public static final int BEAT_SUBDIVISIONS = 2;
@@ -37,6 +40,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private static GameManager instance;
 
     private final GameStateManager stateManager;
+    private final RoundManager roundManager;
     private GameState gameState;
     private final Player player;
     private final ColourGridArena gridArena;
@@ -45,9 +49,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private final BulletPool bulletPool;
     private final EnemyPool enemyPool;
 
-    private int currentRound;
     private int blueGridPoints;
     private int diamondsCollected;
+    private int globalDiamonds;
     private int score;
     private int nextLevelUpPointTarget;
     private boolean weaponChoiceAvailable;
@@ -57,15 +61,13 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private int finalScore;
     private int highScore;
 
-    private int enemiesRemainingToSpawn;
-    private int spawnPhase;
-    private float enemySpawnTimer;
     private float roundBannerTimer;
     private String statusNotification;
     private float notificationTimer;
 
     private GameManager() {
         this.stateManager = new GameStateManager();
+        this.roundManager = new RoundManager(this);
         this.bulletPool = new BulletPool();
         this.enemyPool = new EnemyPool();
         this.gridArena = new ColourGridArena(ARENA_WIDTH, ARENA_HEIGHT);
@@ -88,9 +90,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public void startNewGame() {
         this.gameState = GameState.PLAYING;
-        this.currentRound = 1;
         this.blueGridPoints = 0;
         this.diamondsCollected = 0;
+        this.globalDiamonds = 0;
         this.score = 0;
         this.nextLevelUpPointTarget = 999;
         this.weaponChoiceAvailable = false;
@@ -104,157 +106,26 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
         gridArena.getDotMatrixWalls().reset();
 
-        setupRound(currentRound, false);
+        roundManager.startFirstRound();
         stateManager.setState(new PlayingState(this));
     }
 
-    private void setupRound(int round, boolean triggerWallLevelBanner) {
-        this.currentRound = MathUtils.clamp(round, 1, MAX_ROUNDS);
+    public void resetRoundProgress() {
         this.diamondsCollected = 0;
         this.roundBannerTimer = 0f;
-        bulletPool.freeAll();
-        enemyPool.freeAll();
-
-        float roundBpm = LEVEL_1_BPM + (this.currentRound - 1) * BPM_INCREMENT_PER_LEVEL;
-        beatTracker.setBpm(roundBpm);
-
-        gridArena.generatePatternForRound(this.currentRound, player.getCenterX(), player.getCenterY());
-
-        if (triggerWallLevelBanner) {
-            boolean activateWallShips = (this.currentRound >= 3);
-            gridArena.getDotMatrixWalls().triggerLevelUp(this.currentRound, activateWallShips);
-        } else if (this.currentRound >= 3) {
-            gridArena.getDotMatrixWalls().setSpaceshipsActive(true);
-        } else {
-            gridArena.getDotMatrixWalls().reset();
-        }
-
-        this.enemiesRemainingToSpawn = 0;
-        this.spawnPhase = 1;
-        this.enemySpawnTimer = 0f;
-
-        ensureThreeEnemies();
     }
 
     public void advanceToNextRound() {
-        if (currentRound >= MAX_ROUNDS) {
-            onVictory();
-            return;
-        }
-        int nextRound = currentRound + 1;
-        player.heal(100f);
-        setupRound(nextRound, true);
-        AudioManager.getInstance().playUpgradeSound();
-        if (nextRound == 3) {
-            showNotification("LEVEL 3! INCOMING WALL INVADERS!", 3.2f);
-        } else {
-            showNotification("LEVEL " + nextRound + "!", 2.5f);
-        }
+        roundManager.advanceToNextRound();
     }
 
     public void jumpToLevel(int targetRound) {
-        int clamped = MathUtils.clamp(targetRound, 1, MAX_ROUNDS);
         if (getGameState() != GameState.PLAYING) {
             this.gameState = GameState.PLAYING;
             player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
             stateManager.setState(new PlayingState(this));
         }
-        boolean showBanner = (clamped >= 2);
-        setupRound(clamped, showBanner);
-        if (clamped == 3) {
-            showNotification("LEVEL 3! WALL INVADERS DEPLOYING!", 3.0f);
-        } else if (clamped == 2) {
-            showNotification("LEVEL 2!", 2.2f);
-        } else {
-            showNotification("LEVEL 1", 1.8f);
-        }
-    }
-
-    private void spawnFiveEnemies() {
-        float[] spawnXs = new float[] {
-            ARENA_WIDTH * 0.30f - 16f,
-            ARENA_WIDTH * 0.40f - 16f,
-            ARENA_WIDTH * 0.50f - 16f,
-            ARENA_WIDTH * 0.60f - 16f,
-            ARENA_WIDTH * 0.70f - 16f
-        };
-        float spawnY = 540f;
-
-        for (float spawnX : spawnXs) {
-            Enemy enemy = enemyPool.spawnEnemy(EnemyType.SHOOTER, spawnX, spawnY, currentRound, ARENA_WIDTH, ARENA_HEIGHT);
-            if (enemy != null) {
-                gridArena.clampToIsometricStage(enemy);
-            }
-        }
-    }
-
-    private void ensureThreeEnemies() {
-        float[] spawnXs = new float[] {
-            ARENA_WIDTH * 0.38f - 16f,
-            ARENA_WIDTH * 0.50f - 16f,
-            ARENA_WIDTH * 0.62f - 16f
-        };
-        float spawnY = 540f;
-
-        int slotIdx = 0;
-        while (enemyPool.getActiveCount() < 3) {
-            float spawnX = spawnXs[slotIdx % spawnXs.length];
-            slotIdx++;
-            Enemy enemy = enemyPool.spawnEnemy(EnemyType.SHOOTER, spawnX, spawnY, currentRound, ARENA_WIDTH, ARENA_HEIGHT);
-            if (enemy != null) {
-                gridArena.clampToIsometricStage(enemy);
-            }
-        }
-    }
-
-    private void spawnNextEnemy() {
-        if (enemiesRemainingToSpawn <= 0) return;
-
-        float spawnX = 60f;
-        float spawnY = 60f;
-        for (int attempt = 0; attempt < 10; attempt++) {
-            int edge = MathUtils.random(0, 3);
-            if (edge == 0) {
-                spawnX = MathUtils.random(40f, ARENA_WIDTH - 70f);
-                spawnY = ARENA_HEIGHT - 60f;
-            } else if (edge == 1) {
-                spawnX = MathUtils.random(40f, ARENA_WIDTH - 70f);
-                spawnY = 40f;
-            } else if (edge == 2) {
-                spawnX = 40f;
-                spawnY = MathUtils.random(40f, ARENA_HEIGHT - 70f);
-            } else {
-                spawnX = ARENA_WIDTH - 70f;
-                spawnY = MathUtils.random(40f, ARENA_HEIGHT - 70f);
-            }
-
-            float dx = spawnX - player.getCenterX();
-            float dy = spawnY - player.getCenterY();
-            if (dx * dx + dy * dy > 220f * 220f) {
-                break;
-            }
-        }
-
-        EnemyType type;
-        if (currentRound == MAX_ROUNDS && enemiesRemainingToSpawn == 1) {
-            type = EnemyType.BOSS;
-        } else {
-            int roll = MathUtils.random(0, 99);
-            if (currentRound == 1) {
-                type = (roll < 70) ? EnemyType.SHOOTER : EnemyType.DASHER;
-            } else if (currentRound == 2) {
-                if (roll < 45) type = EnemyType.SHOOTER;
-                else if (roll < 75) type = EnemyType.SPINNER;
-                else type = EnemyType.DASHER;
-            } else {
-                if (roll < 35) type = EnemyType.SHOOTER;
-                else if (roll < 70) type = EnemyType.SPINNER;
-                else type = EnemyType.DASHER;
-            }
-        }
-
-        enemyPool.spawnEnemy(type, spawnX, spawnY, currentRound, ARENA_WIDTH, ARENA_HEIGHT);
-        enemiesRemainingToSpawn--;
+        roundManager.jumpToRound(targetRound);
     }
 
     public void update(float delta) {
@@ -283,19 +154,12 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         }
 
         player.update(delta);
+        gridArena.clampToIsometricStage(player);
         player.handleShooting(bulletPool);
 
         if (player.isDead()) {
             onPlayerDeath();
             return;
-        }
-
-        if (enemiesRemainingToSpawn > 0) {
-            enemySpawnTimer -= delta;
-            if (enemySpawnTimer <= 0f) {
-                spawnNextEnemy();
-                enemySpawnTimer = Math.max(1.2f, 2.6f - currentRound * 0.25f);
-            }
         }
 
         List<Enemy> activeEnemies = enemyPool.getActiveObjects();
@@ -343,10 +207,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         bulletPool.cleanupInactive();
         enemyPool.cleanupInactive();
 
-        if (spawnPhase == 1 && enemyPool.getActiveCount() == 0) {
-            spawnPhase = 2;
-            spawnFiveEnemies();
-        }
+        roundManager.update(delta);
     }
 
     private void handleCollisions() {
@@ -407,31 +268,48 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     @Override
     public void onDiamondCollected(int collectedCount, int totalCount) {
         this.diamondsCollected = collectedCount;
+        this.globalDiamonds++;
         this.score += 100;
         AudioManager.getInstance().playUpgradeSound();
 
-        if (collectedCount >= totalCount) {
-            if (currentRound < MAX_ROUNDS) {
-                advanceToNextRound();
-            } else {
-                onVictory();
-            }
+        if (canBuyWeapon()) {
+            showNotification("+100! Diamonds: " + globalDiamonds + " — Press [1] Shotgun (30) or [2] SMG (30)!", 2.5f);
         } else {
-            showNotification("+100! Diamonds: " + collectedCount + " / " + totalCount, 1.5f);
+            showNotification("+100! Diamonds: " + globalDiamonds, 1.5f);
         }
     }
 
+    public boolean isWeaponShopUnlocked() {
+        return getCurrentRound() >= WEAPON_SHOP_UNLOCK_ROUND && !player.isWeaponUpgraded();
+    }
+
+    public boolean canBuyWeapon() {
+        return isWeaponShopUnlocked() && globalDiamonds >= Math.min(SHOTGUN_COST, SMG_COST);
+    }
+
     public void selectWeaponUpgrade(int option) {
-        if (!weaponChoiceAvailable || player.isWeaponUpgraded()) return;
+        if (!isWeaponShopUnlocked()) return;
 
         if (option == 1) {
+            if (globalDiamonds < SHOTGUN_COST) {
+                showNotification("Need " + SHOTGUN_COST + " Diamonds for Shotgun! (Have " + globalDiamonds + ")", 2.0f);
+                return;
+            }
+            globalDiamonds -= SHOTGUN_COST;
             player.chooseShotgun();
             weaponChoiceAvailable = false;
-            showNotification("Equipped SHOTGUN (9 Pellets / Semi-Auto)!", 3.0f);
+            AudioManager.getInstance().playUpgradeSound();
+            showNotification("Bought SHOTGUN (-" + SHOTGUN_COST + " Diamonds)!", 3.0f);
         } else if (option == 2) {
+            if (globalDiamonds < SMG_COST) {
+                showNotification("Need " + SMG_COST + " Diamonds for SMG! (Have " + globalDiamonds + ")", 2.0f);
+                return;
+            }
+            globalDiamonds -= SMG_COST;
             player.chooseSmg();
             weaponChoiceAvailable = false;
-            showNotification("Equipped RAPID SMG (Auto-Fire / Reduced Bullet DMG)!", 3.0f);
+            AudioManager.getInstance().playUpgradeSound();
+            showNotification("Bought RAPID SMG (-" + SMG_COST + " Diamonds)!", 3.0f);
         }
     }
 
@@ -461,13 +339,21 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         stateManager.setState(new GameOverState(this));
     }
 
-    private void showNotification(String message, float duration) {
+    public void showNotification(String message, float duration) {
         this.statusNotification = message;
         this.notificationTimer = duration;
     }
 
     public GameStateManager getStateManager() {
         return stateManager;
+    }
+
+    public RoundManager getRoundManager() {
+        return roundManager;
+    }
+
+    public WaveManager getWaveManager() {
+        return roundManager.getWaveManager();
     }
 
     public GameState getGameState() {
@@ -504,7 +390,11 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     }
 
     public int getCurrentRound() {
-        return currentRound;
+        return roundManager.getCurrentRoundNumber();
+    }
+
+    public String getCurrentWaveLabel() {
+        return roundManager.getWaveManager().getWaveLabel();
     }
 
     public int getBlueGridPoints() {
@@ -513,6 +403,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public int getDiamondsCollected() {
         return diamondsCollected;
+    }
+
+    public int getGlobalDiamonds() {
+        return globalDiamonds;
     }
 
     public int getTotalDiamonds() {
@@ -544,7 +438,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     }
 
     public int getTotalEnemiesLeftInRound() {
-        return enemiesRemainingToSpawn + enemyPool.getActiveCount();
+        return roundManager.getWaveManager().getTotalEnemiesLeft();
     }
 
     public String getStatusNotification() {

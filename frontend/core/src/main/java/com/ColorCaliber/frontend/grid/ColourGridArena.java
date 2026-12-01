@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend.grid;
 
 import com.ColorCaliber.frontend.entity.Entity;
 import com.ColorCaliber.frontend.entity.Player;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.BeatListener;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
@@ -17,9 +18,37 @@ public class ColourGridArena implements BeatListener {
     public static final int DEFAULT_COLS = 19;
     public static final int DEFAULT_ROWS = 19;
     public static final int TOTAL_DIAMONDS_PER_ROUND = 20;
-    public static final int SIMULTANEOUS_DIAMONDS = 5;
+    public static final int SIMULTANEOUS_DIAMONDS = 3;
 
     private static final int FALLING_ATTACK_TRAIL_LENGTH = 3;
+    private static final int AUDIO_FRAMES_PER_BEAT = 2;
+
+    // Level 1: Sweeps & X Strike (40 frames)
+    private static final float LEVEL1_BPM = 100f;
+    private static final int LEVEL1_TOTAL_FRAMES = 40;
+
+    // Level 2: Spiral thump (20 frames, hits on 0, 5, 10, 15)
+    private static final float LEVEL2_BPM = 110f;
+    private static final int LEVEL2_FRAMES_PER_THUMP = 5;
+    private static final int LEVEL2_TOTAL_FRAMES = 20;
+    private static final float LEVEL2_SPIRAL_TWIST = 0.26f;
+    private static final float[] LEVEL2_ARM_HALF_WIDTHS = new float[] { 1.45f, 1.05f, 0.72f, 0.50f, 0.45f };
+
+    // Level 3: Circle into rings (20 frames)
+    private static final float LEVEL3_BPM = 120f;
+    private static final int LEVEL3_TOTAL_FRAMES = 20;
+    private static final int LEVEL3_RING_INTERVAL = 5;
+
+    // Level 4: Ripple drops (24 frames, 4 stones)
+    private static final float LEVEL4_BPM = 130f;
+    private static final int LEVEL4_TOTAL_FRAMES = 24;
+    private static final int[] LEVEL4_STONE_FRAMES = new int[] { 0, 6, 12, 18 };
+    private static final int[][] LEVEL4_STONE_POSITIONS = new int[][] {
+        { 5, 5 },
+        { 13, 13 },
+        { 5, 13 },
+        { 13, 5 }
+    };
 
     private final int cols;
     private final int rows;
@@ -38,6 +67,8 @@ public class ColourGridArena implements BeatListener {
 
     private boolean verticalSweepTurn;
     private int sweepStep;
+    private int currentPatternFrame;
+    private float fallbackAudioClock;
 
     private int diamondsCollected;
     private final List<GridCell> activeDiamondCells;
@@ -104,6 +135,12 @@ public class ColourGridArena implements BeatListener {
     private void resetSweepState() {
         this.verticalSweepTurn = true;
         this.sweepStep = -(rows - 1);
+        this.currentPatternFrame = 0;
+        this.fallbackAudioClock = 0f;
+    }
+
+    private boolean isSafeZone(GridType type) {
+        return type == GridType.GREEN || type == GridType.TEAL_HUB;
     }
 
     public void generatePatternForRound(int round, float playerCenterX, float playerCenterY) {
@@ -111,9 +148,11 @@ public class ColourGridArena implements BeatListener {
         this.fallingRedAttacks.clear();
 
         if (this.currentRound == 2) {
-            this.currentPatternName = "Level 2: Accelerated Red Sweeps";
-        } else if (this.currentRound >= 3) {
-            this.currentPatternName = "Level 3: Wall Invaders & Falling Red Attacks";
+            this.currentPatternName = "Level 2: Spiral Thump";
+        } else if (this.currentRound == 3) {
+            this.currentPatternName = "Level 3: Circle into Rings";
+        } else if (this.currentRound >= 4) {
+            this.currentPatternName = "Level 4: Ripple Drops";
         } else {
             this.currentPatternName = "Level 1: Alternating Red Sweeps";
         }
@@ -124,12 +163,18 @@ public class ColourGridArena implements BeatListener {
             }
         }
 
-        setRegion(1, 1, 2, 2, GridType.GREEN);
-        setRegion(cols - 3, 1, 2, 2, GridType.GREEN);
-        setRegion(1, rows - 3, 2, 2, GridType.GREEN);
-        setRegion(cols - 3, rows - 3, 2, 2, GridType.GREEN);
+        if (this.currentRound == 2) {
+            // Teal 2x2 hub in the center, always safe
+            setRegion(cols / 2 - 1, rows / 2 - 1, 2, 2, GridType.TEAL_HUB);
+        } else {
+            setRegion(1, 1, 2, 2, GridType.GREEN);
+            setRegion(cols - 3, 1, 2, 2, GridType.GREEN);
+            setRegion(1, rows - 3, 2, 2, GridType.GREEN);
+            setRegion(cols - 3, rows - 3, 2, 2, GridType.GREEN);
+        }
 
         resetSweepState();
+        this.currentPatternFrame = computeAudioPatternFrame(0f);
         this.diamondsCollected = 0;
         this.activeDiamondCells.clear();
         spawnMissingDiamonds(playerCenterX, playerCenterY);
@@ -137,8 +182,7 @@ public class ColourGridArena implements BeatListener {
     }
 
     private void spawnMissingDiamonds(float avoidWorldX, float avoidWorldY) {
-        while (activeDiamondCells.size() < SIMULTANEOUS_DIAMONDS
-                && (diamondsCollected + activeDiamondCells.size()) < TOTAL_DIAMONDS_PER_ROUND) {
+        while (activeDiamondCells.size() < SIMULTANEOUS_DIAMONDS) {
             if (!spawnSingleDiamond(avoidWorldX, avoidWorldY)) {
                 break;
             }
@@ -152,7 +196,7 @@ public class ColourGridArena implements BeatListener {
             int c = MathUtils.random(0, cols - 1);
             int r = MathUtils.random(0, rows - 1);
             GridCell candidate = cells[c][r];
-            if (candidate.getBaseType() == GridType.GREEN || candidate.getBaseType() == GridType.DIAMOND) {
+            if (isSafeZone(candidate.getBaseType()) || candidate.getBaseType() == GridType.DIAMOND) {
                 continue;
             }
             if (avoidCell != null && candidate == avoidCell) {
@@ -170,7 +214,7 @@ public class ColourGridArena implements BeatListener {
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
                 GridCell candidate = cells[c][r];
-                if (candidate.getBaseType() != GridType.GREEN
+                if (!isSafeZone(candidate.getBaseType())
                         && candidate.getBaseType() != GridType.DIAMOND
                         && candidate != avoidCell) {
                     candidate.setPatternType(GridType.DIAMOND);
@@ -212,6 +256,12 @@ public class ColourGridArena implements BeatListener {
 
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
 
+        int audioFrame = computeAudioPatternFrame(delta);
+        if (audioFrame != currentPatternFrame) {
+            currentPatternFrame = audioFrame;
+            applyActiveRedSweep();
+        }
+
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
                 cells[c][r].update(delta);
@@ -225,8 +275,8 @@ public class ColourGridArena implements BeatListener {
             if (listener != null) {
                 listener.onDiamondCollected(diamondsCollected, TOTAL_DIAMONDS_PER_ROUND);
             }
-            // Only replenish diamonds if we are still in the same round (round transition already reset & spawned)
-            if (this.currentRound == roundBeforeNotify && diamondsCollected < TOTAL_DIAMONDS_PER_ROUND) {
+            // Replenish diamonds as long as we are still in the same round
+            if (this.currentRound == roundBeforeNotify) {
                 spawnMissingDiamonds(player.getCenterX(), player.getY() + 4f);
             }
             applyActiveRedSweep();
@@ -237,7 +287,7 @@ public class ColourGridArena implements BeatListener {
                 GridType type = feetCell.getCurrentType();
                 if (type == GridType.RED) {
                     player.applyRedGridDamage(10f);
-                } else if (type == GridType.GREEN) {
+                } else if (isSafeZone(type)) {
                     player.heal(12f * delta);
                 }
             }
@@ -251,8 +301,45 @@ public class ColourGridArena implements BeatListener {
     @Override
     public void onBeat(int beatIndex) {
         stepFallingRedAttacksOnBeat();
-        stepRedSweepOnBeat();
         applyActiveRedSweep();
+    }
+
+    /**
+     * Computes the current loop frame directly from the audio playback clock
+     * (falling back to elapsed time only when no music is playing).
+     */
+    private int computeAudioPatternFrame(float delta) {
+        float bpm;
+        int totalFrames;
+
+        if (currentRound == 1) {
+            bpm = LEVEL1_BPM;
+            totalFrames = LEVEL1_TOTAL_FRAMES;
+        } else if (currentRound == 2) {
+            bpm = LEVEL2_BPM;
+            totalFrames = LEVEL2_TOTAL_FRAMES;
+        } else if (currentRound == 3) {
+            bpm = LEVEL3_BPM;
+            totalFrames = LEVEL3_TOTAL_FRAMES;
+        } else {
+            bpm = LEVEL4_BPM;
+            totalFrames = LEVEL4_TOTAL_FRAMES;
+        }
+
+        AudioManager audio = AudioManager.getInstance();
+        float clockSeconds;
+        if (audio != null && audio.isMusicPlaying()) {
+            clockSeconds = audio.getMusicPosition();
+            fallbackAudioClock = clockSeconds;
+        } else {
+            fallbackAudioClock += delta;
+            clockSeconds = fallbackAudioClock;
+        }
+
+        float framesPerSecond = (bpm / 60f) * AUDIO_FRAMES_PER_BEAT;
+        int rawFrame = (int) Math.floor(clockSeconds * framesPerSecond);
+        int wrapped = rawFrame % totalFrames;
+        return wrapped < 0 ? wrapped + totalFrames : wrapped;
     }
 
     private void stepFallingRedAttacksOnBeat() {
@@ -286,14 +373,14 @@ public class ColourGridArena implements BeatListener {
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
                 GridCell cell = cells[c][r];
-                if (cell.getBaseType() == GridType.GREEN || cell.getBaseType() == GridType.DIAMOND) {
+                if (isSafeZone(cell.getBaseType()) || cell.getBaseType() == GridType.DIAMOND) {
                     cell.revertToBaseType();
                     continue;
                 }
 
-                int cellCoord = verticalSweepTurn ? (c - r) : (c + r);
-                if (cellCoord == sweepStep) {
-                    cell.setCurrentType(GridType.RED);
+                GridType hazardType = evaluatePatternCell(c, r);
+                if (hazardType != null) {
+                    cell.setCurrentType(hazardType);
                 } else {
                     cell.revertToBaseType();
                 }
@@ -311,12 +398,218 @@ public class ColourGridArena implements BeatListener {
                 if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
 
                 GridCell cell = cells[c][r];
-                if (cell.getBaseType() == GridType.GREEN || cell.getBaseType() == GridType.DIAMOND) {
+                if (isSafeZone(cell.getBaseType()) || cell.getBaseType() == GridType.DIAMOND) {
                     continue;
                 }
                 cell.setCurrentType(GridType.RED);
             }
         }
+    }
+
+    private GridType evaluatePatternCell(int c, int r) {
+        if (currentRound == 1) {
+            return evaluateLevel1SweepsAndX(c, r, currentPatternFrame);
+        }
+        if (currentRound == 2) {
+            return evaluateLevel2SpiralThump(c, r, currentPatternFrame);
+        }
+        if (currentRound == 3) {
+            return evaluateLevel3CircleIntoRings(c, r, currentPatternFrame);
+        }
+        return evaluateLevel4RippleDrops(c, r, currentPatternFrame);
+    }
+
+    /**
+     * Level 1: 40 frames (100 ms each, 120 BPM, 5 frames/beat), matching the 8x5 sheet:
+     * - Frames 0..1: light pink -> deeper pink dot at right corner (cols - 1, 0)
+     * - Frames 2..13: 1-tile-wide red line sweeps right-to-left (c - r from +(cols-1) to -(rows-1))
+     * - Frame 14: rest
+     * - Frames 15..16: light pink -> deeper pink dot at top corner (cols - 1, rows - 1)
+     * - Frames 17..28: 1-tile-wide red line sweeps top-to-bottom (c + r from (cols+rows-2) to 0)
+     * - Frame 29: rest
+     * - Frames 30..31: light pink X flash
+     * - Frame 32: off
+     * - Frames 33..34: deeper pink X flash
+     * - Frames 35..37: solid red X lands on beat frame 35 for 3 frames
+     * - Frames 38..39: rest before looping
+     */
+    private GridType evaluateLevel1SweepsAndX(int c, int r, int frame) {
+        // Right-to-left sweep telegraph & sweep (frames 0..14)
+        if (frame == 0) {
+            return (c == cols - 1 && r == 0) ? GridType.LIGHT_PINK : null;
+        }
+        if (frame == 1) {
+            return (c == cols - 1 && r == 0) ? GridType.PINK : null;
+        }
+        if (frame >= 2 && frame <= 13) {
+            float progress = (frame - 2) / 11f;
+            float maxDiag = cols - 1;
+            float minDiag = -(rows - 1);
+            int targetDiag = Math.round(maxDiag + (minDiag - maxDiag) * progress);
+            return ((c - r) == targetDiag) ? GridType.RED : null;
+        }
+        if (frame == 14) {
+            return null;
+        }
+
+        // Top-to-bottom sweep telegraph & sweep (frames 15..29)
+        if (frame == 15) {
+            return (c == cols - 1 && r == rows - 1) ? GridType.LIGHT_PINK : null;
+        }
+        if (frame == 16) {
+            return (c == cols - 1 && r == rows - 1) ? GridType.PINK : null;
+        }
+        if (frame >= 17 && frame <= 28) {
+            float progress = (frame - 17) / 11f;
+            float maxSum = (cols - 1) + (rows - 1);
+            int targetSum = Math.round(maxSum * (1f - progress));
+            return ((c + r) == targetSum) ? GridType.RED : null;
+        }
+        if (frame == 29) {
+            return null;
+        }
+
+        // X warning & strike (frames 30..39)
+        int centerC = cols / 2;
+        int centerR = rows / 2;
+        boolean onX = (Math.abs(c - centerC) <= 1 || Math.abs(r - centerR) <= 1);
+        if (!onX) {
+            return null;
+        }
+
+        if (frame == 30 || frame == 31) {
+            return GridType.LIGHT_PINK;
+        }
+        if (frame == 32) {
+            return null;
+        }
+        if (frame == 33 || frame == 34) {
+            return GridType.PINK;
+        }
+        if (frame >= 35 && frame <= 37) {
+            return GridType.RED;
+        }
+        return null;
+    }
+
+    /**
+     * Level 2: Spiral thump (20 frames, 120 BPM, 5 frames/beat).
+     * Two spiral arms rotate around the central teal 2x2 hub, thumping thick on
+     * frames 0, 5, 10, 15 and thinning before the next beat. Pink marks cells
+     * about to thicken on the upcoming beat frame.
+     */
+    private GridType evaluateLevel2SpiralThump(int c, int r, int frame) {
+        int beatPhase = frame % LEVEL2_FRAMES_PER_THUMP;
+        float currentWidth = LEVEL2_ARM_HALF_WIDTHS[beatPhase];
+
+        if (isSpiralArmCell(c, r, frame, currentWidth)) {
+            return GridType.RED;
+        }
+
+        // Frame right before a beat hit (4, 9, 14, 19): mark upcoming thick cells pink
+        if (beatPhase == LEVEL2_FRAMES_PER_THUMP - 1) {
+            int nextFrame = (frame + 1) % LEVEL2_TOTAL_FRAMES;
+            if (isSpiralArmCell(c, r, nextFrame, LEVEL2_ARM_HALF_WIDTHS[0])) {
+                return GridType.PINK;
+            }
+        }
+        return null;
+    }
+
+    private boolean isSpiralArmCell(int c, int r, int frame, float armHalfWidth) {
+        // Center of the 2x2 teal hub at (cols/2 - 1 .. cols/2, rows/2 - 1 .. rows/2)
+        float hubCenterC = (cols / 2) - 0.5f;
+        float hubCenterR = (rows / 2) - 0.5f;
+        float dc = c - hubCenterC;
+        float dr = r - hubCenterR;
+        float dist = (float) Math.sqrt(dc * dc + dr * dr);
+        if (dist < 1.1f) {
+            return false;
+        }
+
+        float baseAngle = (frame / (float) LEVEL2_TOTAL_FRAMES) * MathUtils.PI;
+        float cellAngle = MathUtils.atan2(dr, dc);
+        float targetAngle = baseAngle + LEVEL2_SPIRAL_TWIST * dist;
+
+        float diff = (cellAngle - targetAngle) % MathUtils.PI;
+        if (diff < 0f) {
+            diff += MathUtils.PI;
+        }
+        float armAngleDiff = Math.min(diff, MathUtils.PI - diff);
+        return (dist * armAngleDiff) <= armHalfWidth;
+    }
+
+    /**
+     * Level 3: Circle into rings (20 frames, 120 BPM, 5 frames/beat).
+     * A circle spawns in the center on frames 0, 5, 10, 15, opens into a ring,
+     * and expands outward. The first ring (spawned on frame 0) is the thickest.
+     * The center flickers pink on the frame before each new circle.
+     */
+    private GridType evaluateLevel3CircleIntoRings(int c, int r, int frame) {
+        float centerC = (cols - 1) * 0.5f;
+        float centerR = (rows - 1) * 0.5f;
+        float dc = c - centerC;
+        float dr = r - centerR;
+        float dist = (float) Math.sqrt(dc * dc + dr * dr);
+
+        // Check all 4 rings in the 20-frame loop
+        for (int ringIdx = 0; ringIdx < 4; ringIdx++) {
+            int spawnFrame = ringIdx * LEVEL3_RING_INTERVAL;
+            int age = (frame - spawnFrame + LEVEL3_TOTAL_FRAMES) % LEVEL3_TOTAL_FRAMES;
+            boolean isFirstRing = (ringIdx == 0);
+            float initialRadius = isFirstRing ? 2.2f : 1.5f;
+            float thickness = isFirstRing ? 1.9f : 1.05f;
+
+            if (age == 0) {
+                if (dist <= initialRadius) {
+                    return GridType.RED;
+                }
+            } else if (age <= 12) {
+                float outerRadius = initialRadius + age * 0.95f;
+                float innerRadius = outerRadius - thickness;
+                if (dist >= innerRadius && dist <= outerRadius) {
+                    return GridType.RED;
+                }
+            }
+        }
+
+        // Center flickers pink on the frame right before each new circle (4, 9, 14, 19)
+        if (frame % LEVEL3_RING_INTERVAL == LEVEL3_RING_INTERVAL - 1) {
+            boolean nextIsFirst = ((frame + 1) % LEVEL3_TOTAL_FRAMES) == 0;
+            float telegraphRadius = nextIsFirst ? 2.2f : 1.5f;
+            if (dist <= telegraphRadius) {
+                return GridType.PINK;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Level 4: Ripple drops (24 frames, 120 BPM, 4 frames/beat).
+     * Four stones land at staggered frames and each sends out an isometric
+     * diamond-shaped ring growing 1 cell per frame. A pink flicker marks each
+     * landing spot one frame before impact.
+     */
+    private GridType evaluateLevel4RippleDrops(int c, int r, int frame) {
+        boolean isPink = false;
+
+        for (int i = 0; i < LEVEL4_STONE_FRAMES.length; i++) {
+            int landingFrame = LEVEL4_STONE_FRAMES[i];
+            int sx = LEVEL4_STONE_POSITIONS[i][0];
+            int sy = LEVEL4_STONE_POSITIONS[i][1];
+            int dist = Math.max(Math.abs(c - sx), Math.abs(r - sy));
+            int age = (frame - landingFrame + LEVEL4_TOTAL_FRAMES) % LEVEL4_TOTAL_FRAMES;
+
+            if (age <= 14 && dist == age) {
+                return GridType.RED;
+            }
+            if (age == LEVEL4_TOTAL_FRAMES - 1 && dist <= 1) {
+                isPink = true;
+            }
+        }
+
+        return isPink ? GridType.PINK : null;
     }
 
     public void clampToIsometricStage(Entity entity) {
@@ -415,7 +708,7 @@ public class ColourGridArena implements BeatListener {
             if (c < 0 || c >= cols || r < 0 || r >= rows) continue;
 
             GridCell cell = cells[c][r];
-            if (cell.getBaseType() == GridType.GREEN || cell.getBaseType() == GridType.DIAMOND) continue;
+            if (isSafeZone(cell.getBaseType()) || cell.getBaseType() == GridType.DIAMOND) continue;
 
             float cx = cell.getIsoX();
             float cy = cell.getIsoY();

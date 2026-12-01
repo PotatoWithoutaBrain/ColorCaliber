@@ -63,3 +63,46 @@ Lock in
 ### Removed
 
 * -
+
+## \[01-12-2026\] - Kenneth- State Pattern (Rounds & Waves), New Enemy Types, Level 1–4 Audio-Synced Grids, Weapon Shop & Smooth Movement
+
+### Added
+
+* **Wave State Pattern** (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/wave/`):
+  * `WaveState` interface and `WaveManager` context (added fields: `gameManager`, `currentState`, `roundNumber`).
+  * `WaveOneState` (added constants: `SPAWN_Y`, `SPAWN_XS` — spawns 3 `SHOOTER` enemies).
+  * `WaveTwoState` (added constants: `SPAWN_Y`, `SPAWN_XS` — spawns 5 `SHOOTER` enemies).
+  * `WaveThreeState` (added constants: `SPAWN_Y`, `TYPE_2_SPAWN_XS`, `TYPE_3_SPAWN_XS` — spawns 2 `ENEMY_TYPE_2` and 2 `ENEMY_TYPE_3` enemies).
+  * `WaveClearedState` (added constant `ROUND_END_DELAY = 5.0f` and fields `countdownTimer`, `roundAdvanced` — gives a 5-second grace period to collect diamonds after the final wave before advancing the round).
+* **Round State Pattern** (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/round/`):
+  * `RoundState` interface, `AbstractRoundState` base class, and `RoundManager` context (added fields: `gameManager`, `waveManager`, `currentState`).
+  * `RoundOneState`, `RoundTwoState`, `RoundThreeState`, and new `RoundFourState` (4 rounds total at 100 / 110 / 120 / 130 BPM).
+* **New Enemy Types** (`frontend/core/src/main/java/com/ColorCaliber/frontend/entity/Enemy.java`):
+  * Added `EnemyType.ENEMY_TYPE_2` (shoots a 12-bullet 360° circular ring burst) and `EnemyType.ENEMY_TYPE_3` (aims a straight telegraph line for 1.0s while still moving, then fires a laser beam).
+  * Added `LaserPhase` enum (`IDLE`, `AIMING`, `FIRING`), constants `ENEMY_BULLET_PURPLE`, `CIRCLE_BULLET_COUNT`, `LASER_AIM_DURATION`, `LASER_FIRE_DURATION`, `LASER_LENGTH`, `LASER_HALF_WIDTH`, `LASER_DAMAGE`, and fields `laserPhase`, `laserTimer`, `laserAngleRad`, `laserDealtDamage`.
+* **New Telegraph & Hub Tile Types** (`frontend/core/src/main/java/com/ColorCaliber/frontend/grid/GridType.java`, `GridCell.java`):
+  * Added `GridType.LIGHT_PINK`, `GridType.PINK` (non-damaging warning tiles), and `GridType.TEAL_HUB` (always-safe teal hub tile) with corresponding isometric rendering.
+* **Global Diamond Counter & Round 3+ Gun Shop** (`frontend/core/src/main/java/com/ColorCaliber/frontend/manager/GameManager.java`):
+  * Added constants `WEAPON_SHOP_UNLOCK_ROUND = 3`, `SHOTGUN_COST = 30`, `SMG_COST = 30`, and field `globalDiamonds` to track persistent diamond currency across rounds.
+
+### Changed
+
+* **Audio-Clock Grid Patterns for Levels 1–4** (`frontend/core/src/main/java/com/ColorCaliber/frontend/grid/ColourGridArena.java`):
+  * Added fields `currentPatternFrame`, `fallbackAudioClock` and constants `AUDIO_FRAMES_PER_BEAT = 2`, `LEVEL1_BPM`, `LEVEL1_TOTAL_FRAMES = 40`, `LEVEL2_BPM`, `LEVEL2_FRAMES_PER_THUMP = 5`, `LEVEL2_TOTAL_FRAMES = 20`, `LEVEL2_SPIRAL_TWIST`, `LEVEL2_ARM_HALF_WIDTHS`, `LEVEL3_BPM`, `LEVEL3_TOTAL_FRAMES = 20`, `LEVEL3_RING_INTERVAL = 5`, `LEVEL4_BPM`, `LEVEL4_TOTAL_FRAMES = 24`, `LEVEL4_STONE_FRAMES`, `LEVEL4_STONE_POSITIONS`.
+  * Implemented audio-clock-driven patterns: Level 1 (40-frame right-to-left & top-to-bottom sweeps + 2-stage pink X telegraph + 3-frame red X strike), Level 2 (20-frame rotating Spiral Thump around a safe 2×2 `TEAL_HUB`), Level 3 (20-frame Circle into Rings with thickest first ring & pink center flicker), and Level 4 (24-frame Ripple Drops with 4 staggered stone drops & pink landing flickers).
+  * Reduced `SIMULTANEOUS_DIAMONDS` from `5` to `3` and changed diamond spawning to replenish continuously instead of ending the round early.
+* **GameManager Refactor** (`frontend/core/src/main/java/com/ColorCaliber/frontend/manager/GameManager.java`):
+  * Increased `MAX_ROUNDS` from `3` to `4` and replaced manual round/wave counters (`currentRound`, `enemiesRemainingToSpawn`, `spawnPhase`, `enemySpawnTimer`) with `roundManager` (`RoundManager`).
+* **Weapon Equipping & Smooth Movement** (`frontend/core/src/main/java/com/ColorCaliber/frontend/entity/Player.java`):
+  * Wired `chooseShotgun()` (`ShotgunWeapon`), `chooseSmg()` (`SmgWeapon`), and `upgradeCurrentWeaponLevel()`.
+  * Added `MOVE_ACCEL = 22f`, `MOVE_DECEL = 18f`, `velX`, `velY` for smooth velocity acceleration/deceleration and dodge-roll exit momentum.
+* **HUD & Debug Controls** (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/PlayingState.java`):
+  * Updated HUD to display global diamonds, wave status / 5-second post-wave countdown, equipped weapon name, and the Round 3+ Gun Shop prompt (`[1]` Shotgun / `[2]` SMG).
+  * Updated debug shortcuts to `F1–F4` (jump to Levels 1–4), `F5` (player death), and `F6` (victory).
+
+### Fixed
+
+* **Movement Choppiness & Frame Pacing**:
+  * Clamped the player to the isometric stage immediately after `player.update(delta)` in `GameManager` to prevent 1-frame edge snapping.
+  * Reordered `Main.render()` (`frontend/core/src/main/java/com/ColorCaliber/frontend/Main.java`) so `updateCameraParallax(delta)` runs after `update(delta)` with frame-rate-independent exponential smoothing.
+  * Set `configuration.setForegroundFPS(0)` alongside `useVsync(true)` in `Lwjgl3Launcher` (`frontend/lwjgl3/src/main/java/com/ColorCaliber/frontend/lwjgl3/Lwjgl3Launcher.java`) to eliminate VSync vs. software FPS cap micro-stutter.

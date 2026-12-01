@@ -91,17 +91,44 @@ public class GridCell {
             return;
         }
 
-        // 3. Green Heal Zone
-        if (currentType == GridType.GREEN) {
-            float pulse = 0.90f + 0.10f * (float) Math.sin(pulseTimer * 1.2f);
-            shapeRenderer.setColor(baseColor.r * 0.7f, baseColor.g * pulse, baseColor.b * 0.7f, 1f);
+        // 2b. Pink Telegraph Warning Zones (safe, warn of upcoming red hazard)
+        if (currentType == GridType.LIGHT_PINK || currentType == GridType.PINK) {
+            float pulse = 0.90f + 0.10f * (float) Math.sin(pulseTimer * 2.5f);
+            shapeRenderer.setColor(baseColor.r * pulse, baseColor.g * pulse, baseColor.b * pulse, 1f);
             shapeRenderer.triangle(isoX, isoY + hh, isoX - hw, isoY, isoX + hw, isoY);
             shapeRenderer.triangle(isoX, isoY - hh, isoX - hw, isoY, isoX + hw, isoY);
 
-            // Inner healing diamond
             float inHw = hw * 0.45f;
             float inHh = hh * 0.45f;
-            shapeRenderer.setColor(0.42f, 0.98f, 0.65f, 1f);
+            if (currentType == GridType.LIGHT_PINK) {
+                shapeRenderer.setColor(1f, 0.88f, 0.93f, 1f);
+            } else {
+                shapeRenderer.setColor(1f, 0.66f, 0.76f, 1f);
+            }
+            shapeRenderer.triangle(isoX, isoY + inHh, isoX - inHw, isoY, isoX + inHw, isoY);
+            shapeRenderer.triangle(isoX, isoY - inHh, isoX - inHw, isoY, isoX + inHw, isoY);
+            return;
+        }
+
+        // 3. Green Heal Zone / Teal Safe Hub
+        if (currentType == GridType.GREEN || currentType == GridType.TEAL_HUB) {
+            float pulse = 0.90f + 0.10f * (float) Math.sin(pulseTimer * 1.2f);
+            if (currentType == GridType.TEAL_HUB) {
+                shapeRenderer.setColor(baseColor.r * pulse, baseColor.g * pulse, baseColor.b * pulse, 1f);
+            } else {
+                shapeRenderer.setColor(baseColor.r * 0.7f, baseColor.g * pulse, baseColor.b * 0.7f, 1f);
+            }
+            shapeRenderer.triangle(isoX, isoY + hh, isoX - hw, isoY, isoX + hw, isoY);
+            shapeRenderer.triangle(isoX, isoY - hh, isoX - hw, isoY, isoX + hw, isoY);
+
+            // Inner safe diamond
+            float inHw = hw * 0.45f;
+            float inHh = hh * 0.45f;
+            if (currentType == GridType.TEAL_HUB) {
+                shapeRenderer.setColor(0.45f, 0.96f, 0.90f, 1f);
+            } else {
+                shapeRenderer.setColor(0.42f, 0.98f, 0.65f, 1f);
+            }
             shapeRenderer.triangle(isoX, isoY + inHh, isoX - inHw, isoY, isoX + inHw, isoY);
             shapeRenderer.triangle(isoX, isoY - inHh, isoX - inHw, isoY, isoX + inHw, isoY);
             return;
