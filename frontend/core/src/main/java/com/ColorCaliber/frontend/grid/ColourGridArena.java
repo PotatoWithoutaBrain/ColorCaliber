@@ -3,6 +3,7 @@ package com.ColorCaliber.frontend.grid;
 import com.ColorCaliber.frontend.entity.Entity;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.manager.BeatListener;
+import com.ColorCaliber.frontend.manager.GameManager;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 
@@ -62,6 +63,7 @@ public class ColourGridArena implements BeatListener {
     private boolean verticalSweepTurn;
     private int sweepStep;
     private int currentPatternFrame;
+    private float patternFrameElapsed;
 
     private int diamondsCollected;
     private final List<GridCell> activeDiamondCells;
@@ -129,6 +131,7 @@ public class ColourGridArena implements BeatListener {
         this.verticalSweepTurn = true;
         this.sweepStep = -(rows - 1);
         this.currentPatternFrame = 0;
+        this.patternFrameElapsed = 0f;
     }
 
     private boolean isSafeZone(GridType type) {
@@ -245,10 +248,10 @@ public class ColourGridArena implements BeatListener {
         int playerCol = (feetCell != null) ? feetCell.getCol() : -1;
         int playerRow = (feetCell != null) ? feetCell.getRow() : -1;
 
-        float continuousFrame = computeContinuousAudioPatternFrame(delta);
+        patternFrameElapsed += delta;
         dotMatrixWalls.setRippleActive(currentRound == 3);
         if (currentRound == 3) {
-            dotMatrixWalls.setRipplePhase(continuousFrame);
+            dotMatrixWalls.setRipplePhase(computeContinuousPatternFrame());
         }
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
 
@@ -291,8 +294,17 @@ public class ColourGridArena implements BeatListener {
     @Override
     public void onBeat(int beatIndex) {
         currentPatternFrame = (currentPatternFrame + 1) % getTotalFramesForCurrentRound();
+        patternFrameElapsed = 0f;
         stepFallingRedAttacksOnBeat();
         applyActiveRedSweep();
+    }
+
+    private float computeContinuousPatternFrame() {
+        float secondsPerStep = GameManager.getInstance().getBeatTracker().getSecondsPerStep();
+        float subProgress = secondsPerStep > 0f
+            ? MathUtils.clamp(patternFrameElapsed / secondsPerStep, 0f, 0.999f)
+            : 0f;
+        return currentPatternFrame + subProgress;
     }
 
     private int getTotalFramesForCurrentRound() {
