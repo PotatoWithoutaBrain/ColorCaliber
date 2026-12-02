@@ -5,6 +5,7 @@ import com.ColorCaliber.frontend.entity.Enemy;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
+import com.ColorCaliber.frontend.state.round.RoundState;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
@@ -34,7 +35,12 @@ public class PlayingState implements GameState {
 
     @Override
     public void enter() {
-        AudioManager.getInstance().playLevelMusic();
+        RoundState currentRound = gameManager.getRoundManager().getCurrentState();
+        if (currentRound != null) {
+            AudioManager.getInstance().playMusic(currentRound.getMusicPath(), true);
+        } else {
+            AudioManager.getInstance().playLevelMusic(gameManager.getCurrentRound());
+        }
     }
 
     @Override

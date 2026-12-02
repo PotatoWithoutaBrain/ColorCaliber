@@ -21,7 +21,7 @@ public class ColourGridArena implements BeatListener {
     public static final int SIMULTANEOUS_DIAMONDS = 3;
 
     private static final int FALLING_ATTACK_TRAIL_LENGTH = 3;
-    private static final int AUDIO_FRAMES_PER_BEAT = 2;
+    private static final int AUDIO_FRAMES_PER_BEAT = 1;
 
     // Level 1: Sweeps & X Strike (40 frames)
     private static final float LEVEL1_BPM = 100f;
@@ -29,7 +29,7 @@ public class ColourGridArena implements BeatListener {
 
     // Level 2: Spiral thump (20 frames, hits on 0, 5, 10, 15)
     private static final float LEVEL2_BPM = 110f;
-    private static final int LEVEL2_FRAMES_PER_THUMP = 5;
+    private static final int LEVEL2_FRAMES_PER_THUMP = 4;
     private static final int LEVEL2_TOTAL_FRAMES = 20;
     private static final float LEVEL2_SPIRAL_TWIST = 0.26f;
     private static final float[] LEVEL2_ARM_HALF_WIDTHS = new float[] { 1.45f, 1.05f, 0.72f, 0.50f, 0.45f };

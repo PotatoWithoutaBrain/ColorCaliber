@@ -17,6 +17,8 @@ public interface RoundState {
 
     float getBpm();
 
+    String getMusicPath();
+
     boolean shouldActivateWallShips();
 
     String getAdvanceNotification();

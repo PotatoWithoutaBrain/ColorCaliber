@@ -23,6 +23,11 @@ public class RoundFourState extends AbstractRoundState {
     }
 
     @Override
+    public String getMusicPath() {
+        return "music/BGM_Level_4.mp3";
+    }
+
+    @Override
     public boolean shouldActivateWallShips() {
         return true;
     }

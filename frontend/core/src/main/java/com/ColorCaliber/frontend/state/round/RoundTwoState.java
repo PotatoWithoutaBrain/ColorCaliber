@@ -23,6 +23,11 @@ public class RoundTwoState extends AbstractRoundState {
     }
 
     @Override
+    public String getMusicPath() {
+        return "music/BGM_Level_2.mp3";
+    }
+
+    @Override
     public boolean shouldActivateWallShips() {
         return false;
     }

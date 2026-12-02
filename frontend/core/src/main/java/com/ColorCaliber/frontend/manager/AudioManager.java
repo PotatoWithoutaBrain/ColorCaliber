@@ -114,10 +114,17 @@ public class AudioManager implements Disposable {
     // --- Background Music ---
 
     public void playLevelMusic() {
-        if (Gdx.files != null && Gdx.files.internal("music/BGM_Level_1.mp3").exists()) {
-            playMusic("music/BGM_Level_1.mp3", true);
+        playLevelMusic(1);
+    }
+
+    public void playLevelMusic(int level) {
+        int clampedLevel = Math.max(1, Math.min(GameManager.MAX_ROUNDS, level));
+        String internalPath = "music/BGM_Level_" + clampedLevel + ".mp3";
+        String fallbackPath = "BGM_Level_" + clampedLevel + ".mp3";
+        if (Gdx.files != null && Gdx.files.internal(internalPath).exists()) {
+            playMusic(internalPath, true);
         } else {
-            playMusic("BGM_Level_1.mp3", true);
+            playMusic(fallbackPath, true);
         }
     }
 

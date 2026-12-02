@@ -21,6 +21,7 @@ public abstract class AbstractRoundState implements RoundState {
         gm.getEnemyPool().freeAll();
 
         gm.getBeatTracker().setBpm(getBpm());
+        AudioManager.getInstance().playMusic(getMusicPath(), true);
         gridArena.generatePatternForRound(getRoundNumber(), player.getCenterX(), player.getCenterY());
 
         if (triggerWallBanner) {
