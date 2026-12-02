@@ -34,10 +34,12 @@ public class ColourGridArena implements BeatListener {
     private static final float LEVEL2_SPIRAL_TWIST = 0.26f;
     private static final float[] LEVEL2_ARM_HALF_WIDTHS = new float[] { 1.45f, 1.05f, 0.72f, 0.50f, 0.45f };
 
-    // Level 3: Circle into rings (20 frames)
+    // Level 3: Circle into rings (32 frames, 4 rings spawning on 0, 8, 16, 24)
     private static final float LEVEL3_BPM = 120f;
-    private static final int LEVEL3_TOTAL_FRAMES = 20;
-    private static final int LEVEL3_RING_INTERVAL = 5;
+    static final int LEVEL3_TOTAL_FRAMES = 32;
+    static final int LEVEL3_RING_INTERVAL = 8;
+    static final float LEVEL3_RING_BASE_RADIUS = 0.115f;
+    static final float LEVEL3_RING_RADIUS_STEP = 0.112f;
 
     // Level 4: Ripple drops (24 frames, 4 stones)
     private static final float LEVEL4_BPM = 130f;
@@ -174,7 +176,12 @@ public class ColourGridArena implements BeatListener {
         }
 
         resetSweepState();
-        this.currentPatternFrame = computeAudioPatternFrame(0f);
+        float continuousFrame = computeContinuousAudioPatternFrame(0f);
+        this.currentPatternFrame = toDiscretePatternFrame(continuousFrame);
+        this.dotMatrixWalls.setRippleActive(this.currentRound == 3);
+        if (this.currentRound == 3) {
+            this.dotMatrixWalls.setRipplePhase(continuousFrame);
+        }
         this.diamondsCollected = 0;
         this.activeDiamondCells.clear();
         spawnMissingDiamonds(playerCenterX, playerCenterY);
@@ -254,9 +261,14 @@ public class ColourGridArena implements BeatListener {
         int playerCol = (feetCell != null) ? feetCell.getCol() : -1;
         int playerRow = (feetCell != null) ? feetCell.getRow() : -1;
 
+        float continuousFrame = computeContinuousAudioPatternFrame(delta);
+        dotMatrixWalls.setRippleActive(currentRound == 3);
+        if (currentRound == 3) {
+            dotMatrixWalls.setRipplePhase(continuousFrame);
+        }
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
 
-        int audioFrame = computeAudioPatternFrame(delta);
+        int audioFrame = toDiscretePatternFrame(continuousFrame);
         if (audioFrame != currentPatternFrame) {
             currentPatternFrame = audioFrame;
             applyActiveRedSweep();
@@ -304,11 +316,30 @@ public class ColourGridArena implements BeatListener {
         applyActiveRedSweep();
     }
 
+    private int getCurrentRoundTotalFrames() {
+        if (currentRound == 1) {
+            return LEVEL1_TOTAL_FRAMES;
+        }
+        if (currentRound == 2) {
+            return LEVEL2_TOTAL_FRAMES;
+        }
+        if (currentRound == 3) {
+            return LEVEL3_TOTAL_FRAMES;
+        }
+        return LEVEL4_TOTAL_FRAMES;
+    }
+
+    private int toDiscretePatternFrame(float continuousFrame) {
+        int totalFrames = getCurrentRoundTotalFrames();
+        int frame = ((int) Math.floor(continuousFrame)) % totalFrames;
+        return frame < 0 ? frame + totalFrames : frame;
+    }
+
     /**
-     * Computes the current loop frame directly from the audio playback clock
+     * Computes the current continuous loop frame directly from the audio playback clock
      * (falling back to elapsed time only when no music is playing).
      */
-    private int computeAudioPatternFrame(float delta) {
+    private float computeContinuousAudioPatternFrame(float delta) {
         float bpm;
         int totalFrames;
 
@@ -337,9 +368,9 @@ public class ColourGridArena implements BeatListener {
         }
 
         float framesPerSecond = (bpm / 60f) * AUDIO_FRAMES_PER_BEAT;
-        int rawFrame = (int) Math.floor(clockSeconds * framesPerSecond);
-        int wrapped = rawFrame % totalFrames;
-        return wrapped < 0 ? wrapped + totalFrames : wrapped;
+        float rawFrame = clockSeconds * framesPerSecond;
+        float wrapped = rawFrame % totalFrames;
+        return wrapped < 0f ? wrapped + totalFrames : wrapped;
     }
 
     private void stepFallingRedAttacksOnBeat() {
@@ -540,45 +571,49 @@ public class ColourGridArena implements BeatListener {
     }
 
     /**
-     * Level 3: Circle into rings (20 frames, 120 BPM, 5 frames/beat).
-     * A circle spawns in the center on frames 0, 5, 10, 15, opens into a ring,
-     * and expands outward. The first ring (spawned on frame 0) is the thickest.
-     * The center flickers pink on the frame before each new circle.
+     * Level 3: Circle into rings (32 frames, 120 BPM).
+     * Four concentric rings spawn in the center on frames 0, 8, 16, 24:
+     * - Age 0: solid center diamond
+     * - Age 1: expanded solid center circle
+     * - Ages 2..12: hollow ring expanding outward until clearing the corners
+     * The first ring (spawned on frame 0) is thicker than the following three rings.
+     * The center flickers light pink one frame before each new ring (frames 7, 15, 23, 31).
      */
     private GridType evaluateLevel3CircleIntoRings(int c, int r, int frame) {
         float centerC = (cols - 1) * 0.5f;
         float centerR = (rows - 1) * 0.5f;
+        float halfExtent = Math.max(centerC, centerR);
         float dc = c - centerC;
         float dr = r - centerR;
-        float dist = (float) Math.sqrt(dc * dc + dr * dr);
+        float dn = (float) Math.sqrt(dc * dc + dr * dr) / halfExtent;
 
-        // Check all 4 rings in the 20-frame loop
+        // Check all 4 rings in the 32-frame loop (spawned at 0, 8, 16, 24)
         for (int ringIdx = 0; ringIdx < 4; ringIdx++) {
             int spawnFrame = ringIdx * LEVEL3_RING_INTERVAL;
             int age = (frame - spawnFrame + LEVEL3_TOTAL_FRAMES) % LEVEL3_TOTAL_FRAMES;
             boolean isFirstRing = (ringIdx == 0);
-            float initialRadius = isFirstRing ? 2.2f : 1.5f;
-            float thickness = isFirstRing ? 1.9f : 1.05f;
 
             if (age == 0) {
-                if (dist <= initialRadius) {
+                if (dn <= 0.165f) {
+                    return GridType.RED;
+                }
+            } else if (age == 1) {
+                if (dn <= 0.30f) {
                     return GridType.RED;
                 }
             } else if (age <= 12) {
-                float outerRadius = initialRadius + age * 0.95f;
-                float innerRadius = outerRadius - thickness;
-                if (dist >= innerRadius && dist <= outerRadius) {
+                float centerRadius = LEVEL3_RING_BASE_RADIUS + LEVEL3_RING_RADIUS_STEP * age;
+                float halfThickness = isFirstRing ? 0.095f : 0.052f;
+                if (Math.abs(dn - centerRadius) <= halfThickness) {
                     return GridType.RED;
                 }
             }
         }
 
-        // Center flickers pink on the frame right before each new circle (4, 9, 14, 19)
+        // Center flickers light pink on the frame right before each new circle (7, 15, 23, 31)
         if (frame % LEVEL3_RING_INTERVAL == LEVEL3_RING_INTERVAL - 1) {
-            boolean nextIsFirst = ((frame + 1) % LEVEL3_TOTAL_FRAMES) == 0;
-            float telegraphRadius = nextIsFirst ? 2.2f : 1.5f;
-            if (dist <= telegraphRadius) {
-                return GridType.PINK;
+            if (dn <= 0.165f) {
+                return GridType.LIGHT_PINK;
             }
         }
 

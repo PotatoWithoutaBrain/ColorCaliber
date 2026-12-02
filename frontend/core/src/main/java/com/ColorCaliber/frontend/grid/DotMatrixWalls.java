@@ -22,6 +22,9 @@ public class DotMatrixWalls {
     private static final Color SHIP_RIGHT_HULL = new Color(1.0f, 0.18f, 0.82f, 1f);
     private static final Color SHIP_GUN_CHARGE = new Color(1.0f, 0.30f, 0.12f, 1f);
     private static final Color SHIP_LASER_RED = new Color(1.0f, 0.12f, 0.22f, 1f);
+    private static final Color RIPPLE_DEEP_RED = new Color(0.90f, 0.10f, 0.24f, 1f);
+    private static final Color RIPPLE_BRIGHT_PINK = new Color(1.0f, 0.46f, 0.64f, 1f);
+    private static final Color RIPPLE_CREST_WHITE = new Color(1.0f, 0.80f, 0.88f, 1f);
 
     private static final Color BORDER_CHARCOAL = new Color(0.048f, 0.050f, 0.068f, 1f);
     private static final Color FACE_LEFT_MATTE = new Color(0.098f, 0.100f, 0.126f, 1f);
@@ -62,6 +65,8 @@ public class DotMatrixWalls {
     private int pendingSpaceshipActivationLevel;
 
     private boolean spaceshipsActive;
+    private boolean rippleActive;
+    private float ripplePhase;
     private final WallShip leftShip;
     private final WallShip rightShip;
 
@@ -224,6 +229,8 @@ public class DotMatrixWalls {
         this.modeTimer = 0f;
         this.scrollText = "";
         this.spaceshipsActive = false;
+        this.rippleActive = false;
+        this.ripplePhase = 0f;
         this.pendingSpaceshipActivationLevel = -1;
 
         this.leftShip = new WallShip(true, 1, cols - 2, 5, 1, 1.3f);
@@ -234,6 +241,8 @@ public class DotMatrixWalls {
         this.mode = AnimationMode.IDLE;
         this.modeTimer = 0f;
         this.spaceshipsActive = false;
+        this.rippleActive = false;
+        this.ripplePhase = 0f;
         this.pendingSpaceshipActivationLevel = -1;
         leftShip.reset(5, 1, 1.3f);
         rightShip.reset(totalWidth - 6, -1, 2.5f);
@@ -266,10 +275,20 @@ public class DotMatrixWalls {
         return spaceshipsActive;
     }
 
+    public void setRippleActive(boolean active) {
+        this.rippleActive = active;
+    }
+
+    public void setRipplePhase(float continuousFrame) {
+        this.ripplePhase = continuousFrame;
+    }
+
     public void triggerPlayerDeath() {
         this.mode = AnimationMode.DEATH;
         this.modeTimer = 0f;
         this.spaceshipsActive = false;
+        this.rippleActive = false;
+        this.ripplePhase = 0f;
         this.pendingSpaceshipActivationLevel = -1;
     }
 
@@ -277,6 +296,8 @@ public class DotMatrixWalls {
         this.mode = AnimationMode.VICTORY;
         this.modeTimer = 0f;
         this.spaceshipsActive = false;
+        this.rippleActive = false;
+        this.ripplePhase = 0f;
         this.pendingSpaceshipActivationLevel = -1;
     }
 
@@ -362,6 +383,97 @@ public class DotMatrixWalls {
             updateWallShip(rightShip, delta, (playerRow >= 0) ? (totalWidth - 1 - playerRow) : -1, attackListener);
             drawWallShipToLeds(leftShip, SHIP_LEFT_HULL);
             drawWallShipToLeds(rightShip, SHIP_RIGHT_HULL);
+        } else if (rippleActive) {
+            updateRippleEffect();
+        }
+    }
+
+    /**
+     * Renders expanding ripple waves climbing up and spreading along both walls
+     * in lockstep with Round 3's concentric floor rings.
+     */
+    private void updateRippleEffect() {
+        float centerC = (cols - 1) * 0.5f;
+        float centerR = (rows - 1) * 0.5f;
+        float halfExtent = Math.max(centerC, centerR);
+
+        for (int u = 0; u < totalWidth; u++) {
+            float dc;
+            float dr;
+            if (u < cols) {
+                dc = u - centerC;
+                dr = rows - centerR;
+            } else {
+                int r = rows - 1 - (u - cols);
+                dc = cols - centerC;
+                dr = r - centerR;
+            }
+            float floorDn = (float) Math.sqrt(dc * dc + dr * dr) / halfExtent;
+
+            for (int z = 0; z < WALL_HEIGHT; z++) {
+                float effectiveDn = floorDn + z * 0.068f;
+                float zFade = 1.0f - z * 0.06f;
+
+                float bestIntensity = 0f;
+                float primaryHighlight = 0f;
+
+                for (int ringIdx = 0; ringIdx < 4; ringIdx++) {
+                    float spawnFrame = ringIdx * ColourGridArena.LEVEL3_RING_INTERVAL;
+                    float age = (ripplePhase - spawnFrame) % ColourGridArena.LEVEL3_TOTAL_FRAMES;
+                    if (age < 0f) {
+                        age += ColourGridArena.LEVEL3_TOTAL_FRAMES;
+                    }
+                    if (age < 6.5f || age > 17.5f) {
+                        continue;
+                    }
+
+                    float waveRadius = ColourGridArena.LEVEL3_RING_BASE_RADIUS
+                        + ColourGridArena.LEVEL3_RING_RADIUS_STEP * age;
+                    boolean isPrimary = (ringIdx == 0);
+                    float bandWidth = isPrimary ? 0.145f : 0.095f;
+
+                    float distToCrest = Math.abs(effectiveDn - waveRadius);
+                    float crest = Math.max(0f, 1.0f - distToCrest / bandWidth);
+                    crest = crest * crest * (3f - 2f * crest);
+
+                    float trail = 0f;
+                    float trailDist = waveRadius - effectiveDn;
+                    float maxTrail = bandWidth * 2.8f;
+                    if (trailDist > 0f && trailDist < maxTrail) {
+                        float trailFade = 1.0f - trailDist / maxTrail;
+                        float shimmer = 0.5f + 0.5f * MathUtils.sin(trailDist * 26f);
+                        trail = trailFade * trailFade * shimmer * (isPrimary ? 0.36f : 0.22f);
+                    }
+
+                    float ringIntensity = Math.min(1f, (crest + trail) * zFade);
+                    if (ringIntensity > bestIntensity) {
+                        bestIntensity = ringIntensity;
+                    }
+                    if (isPrimary && crest > primaryHighlight) {
+                        primaryHighlight = crest * zFade;
+                    }
+                }
+
+                if (bestIntensity <= 0.01f) {
+                    continue;
+                }
+
+                float r;
+                float g;
+                float b;
+                if (primaryHighlight > 0.72f) {
+                    float t = (primaryHighlight - 0.72f) / 0.28f;
+                    r = MathUtils.lerp(RIPPLE_BRIGHT_PINK.r, RIPPLE_CREST_WHITE.r, t);
+                    g = MathUtils.lerp(RIPPLE_BRIGHT_PINK.g, RIPPLE_CREST_WHITE.g, t);
+                    b = MathUtils.lerp(RIPPLE_BRIGHT_PINK.b, RIPPLE_CREST_WHITE.b, t);
+                } else {
+                    float t = MathUtils.clamp((bestIntensity - 0.35f) / 0.65f, 0f, 1f);
+                    r = MathUtils.lerp(RIPPLE_DEEP_RED.r, RIPPLE_BRIGHT_PINK.r, t);
+                    g = MathUtils.lerp(RIPPLE_DEEP_RED.g, RIPPLE_BRIGHT_PINK.g, t);
+                    b = MathUtils.lerp(RIPPLE_DEEP_RED.b, RIPPLE_BRIGHT_PINK.b, t);
+                }
+                setLedRgb(u, z, r, g, b, bestIntensity);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.ColorCaliber.frontend;
 
+import com.ColorCaliber.frontend.animation.EnemyType2Animation;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
@@ -203,6 +204,7 @@ public class Main extends ApplicationAdapter {
         if (gameManager != null && gameManager.getPlayer() != null) {
             gameManager.getPlayer().dispose();
         }
+        EnemyType2Animation.disposeSharedResources();
         AudioManager.getInstance().dispose();
     }
 }
