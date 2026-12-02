@@ -5,6 +5,26 @@ Please track your progress here so that your contributions are clear
 Add an entry when you changed something ya, don't forget the date
 Lock in
 
+## \[02-12-2026\] - Sheva - Backend DTOs, Services & REST API Controllers
+
+### Added
+
+* Added request DTOs (`PlayerRequest`, `ScoreRequest`) in `backend/src/main/java/com/colorcaliber/backend/dto/`.
+* Added service layer (`PlayerService`, `WeaponService`, `ScoreService`) with automatic player high score, fastest completion time, and victory stats updates.
+* Added REST API controllers (`HealthController`, `PlayerController`, `WeaponController`, `ScoreController`) and `GlobalExceptionHandler` for `/`, `/api/players`, `/api/weapons`, and `/api/scores`.
+
+### Changed
+
+* -
+
+### Fixed
+
+* -
+
+### Removed
+
+* -
+
 ## \[02-12-2026\] - Joses - Stage-Specific Background Music (Levels 1–4)
   
 ### Added
