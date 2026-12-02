@@ -37,7 +37,7 @@ public class ColourGridArena implements BeatListener {
     // Level 3: Circle into rings (20 frames)
     private static final float LEVEL3_BPM = 120f;
     private static final int LEVEL3_TOTAL_FRAMES = 20;
-    private static final int LEVEL3_RING_INTERVAL = 5;
+    private static final int LEVEL3_RING_INTERVAL = 4;
 
     // Level 4: Ripple drops (24 frames, 4 stones)
     private static final float LEVEL4_BPM = 130f;
