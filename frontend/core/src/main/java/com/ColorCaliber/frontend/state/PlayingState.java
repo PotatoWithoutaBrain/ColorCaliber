@@ -124,7 +124,34 @@ public class PlayingState implements GameState {
 
     @Override
     public void renderWorldSprites(SpriteBatch spriteBatch) {
-        gameManager.getPlayer().render(spriteBatch);
+        List<Enemy> enemies = gameManager.getEnemyPool().getActiveObjects();
+        Player player = gameManager.getPlayer();
+
+        // Draw dying enemies first so they lie beneath standing sprites
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
+            if (enemy.isDying()) {
+                enemy.render(spriteBatch);
+            }
+        }
+
+        // Draw alive enemies behind the player (higher Y = further back)
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
+            if (!enemy.isDying() && enemy.getY() > player.getY()) {
+                enemy.render(spriteBatch);
+            }
+        }
+
+        player.render(spriteBatch);
+
+        // Draw alive enemies in front of the player (lower or equal Y)
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
+            if (!enemy.isDying() && enemy.getY() <= player.getY()) {
+                enemy.render(spriteBatch);
+            }
+        }
     }
 
     @Override

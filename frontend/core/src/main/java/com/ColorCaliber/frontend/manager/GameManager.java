@@ -173,10 +173,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         for (int i = 0; i < activeEnemies.size(); i++) {
             Enemy a = activeEnemies.get(i);
-            if (!a.isActive()) continue;
+            if (!a.isActive() || a.isDying()) continue;
             for (int j = i + 1; j < activeEnemies.size(); j++) {
                 Enemy b = activeEnemies.get(j);
-                if (!b.isActive()) continue;
+                if (!b.isActive() || b.isDying()) continue;
                 float dx = b.getCenterX() - a.getCenterX();
                 float dy = b.getCenterY() - a.getCenterY();
                 float minDist = 36f;
@@ -221,7 +221,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             if (bullet.isFromPlayer()) {
                 for (int j = 0; j < activeEnemies.size(); j++) {
                     Enemy enemy = activeEnemies.get(j);
-                    if (!enemy.isActive()) continue;
+                    if (!enemy.isActive() || enemy.isDying()) continue;
 
                     if (bullet.getBounds().overlaps(enemy.getBounds())) {
                         enemy.takeDamage(bullet.getDamage());
@@ -241,7 +241,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         for (int j = 0; j < activeEnemies.size(); j++) {
             Enemy enemy = activeEnemies.get(j);
-            if (enemy.isActive() && enemy.getBounds().overlaps(player.getBounds())) {
+            if (enemy.isActive() && !enemy.isDying() && enemy.getBounds().overlaps(player.getBounds())) {
                 if (!player.isDodgeRolling()) {
                     player.applyRedGridDamage(12f);
                 }

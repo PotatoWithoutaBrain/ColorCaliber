@@ -245,6 +245,11 @@ public class ColourGridArena implements BeatListener {
         int playerCol = (feetCell != null) ? feetCell.getCol() : -1;
         int playerRow = (feetCell != null) ? feetCell.getRow() : -1;
 
+        float continuousFrame = computeContinuousAudioPatternFrame(delta);
+        dotMatrixWalls.setRippleActive(currentRound == 3);
+        if (currentRound == 3) {
+            dotMatrixWalls.setRipplePhase(continuousFrame);
+        }
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
 
         for (int c = 0; c < cols; c++) {
@@ -499,45 +504,49 @@ public class ColourGridArena implements BeatListener {
     }
 
     /**
-     * Level 3: Circle into rings (20 frames, 120 BPM, 5 frames/beat).
-     * A circle spawns in the center on frames 0, 5, 10, 15, opens into a ring,
-     * and expands outward. The first ring (spawned on frame 0) is the thickest.
-     * The center flickers pink on the frame before each new circle.
+     * Level 3: Circle into rings (32 frames, 120 BPM).
+     * Four concentric rings spawn in the center on frames 0, 8, 16, 24:
+     * - Age 0: solid center diamond
+     * - Age 1: expanded solid center circle
+     * - Ages 2..12: hollow ring expanding outward until clearing the corners
+     * The first ring (spawned on frame 0) is thicker than the following three rings.
+     * The center flickers light pink one frame before each new ring (frames 7, 15, 23, 31).
      */
     private GridType evaluateLevel3CircleIntoRings(int c, int r, int frame) {
         float centerC = (cols - 1) * 0.5f;
         float centerR = (rows - 1) * 0.5f;
+        float halfExtent = Math.max(centerC, centerR);
         float dc = c - centerC;
         float dr = r - centerR;
-        float dist = (float) Math.sqrt(dc * dc + dr * dr);
+        float dn = (float) Math.sqrt(dc * dc + dr * dr) / halfExtent;
 
-        // Check all 4 rings in the 20-frame loop
+        // Check all 4 rings in the 32-frame loop (spawned at 0, 8, 16, 24)
         for (int ringIdx = 0; ringIdx < 4; ringIdx++) {
             int spawnFrame = ringIdx * LEVEL3_RING_INTERVAL;
             int age = (frame - spawnFrame + LEVEL3_TOTAL_FRAMES) % LEVEL3_TOTAL_FRAMES;
             boolean isFirstRing = (ringIdx == 0);
-            float initialRadius = isFirstRing ? 2.2f : 1.5f;
-            float thickness = isFirstRing ? 1.9f : 1.05f;
 
             if (age == 0) {
-                if (dist <= initialRadius) {
+                if (dn <= 0.165f) {
+                    return GridType.RED;
+                }
+            } else if (age == 1) {
+                if (dn <= 0.30f) {
                     return GridType.RED;
                 }
             } else if (age <= 12) {
-                float outerRadius = initialRadius + age * 0.95f;
-                float innerRadius = outerRadius - thickness;
-                if (dist >= innerRadius && dist <= outerRadius) {
+                float centerRadius = LEVEL3_RING_BASE_RADIUS + LEVEL3_RING_RADIUS_STEP * age;
+                float halfThickness = isFirstRing ? 0.095f : 0.052f;
+                if (Math.abs(dn - centerRadius) <= halfThickness) {
                     return GridType.RED;
                 }
             }
         }
 
-        // Center flickers pink on the frame right before each new circle (4, 9, 14, 19)
+        // Center flickers light pink on the frame right before each new circle (7, 15, 23, 31)
         if (frame % LEVEL3_RING_INTERVAL == LEVEL3_RING_INTERVAL - 1) {
-            boolean nextIsFirst = ((frame + 1) % LEVEL3_TOTAL_FRAMES) == 0;
-            float telegraphRadius = nextIsFirst ? 2.2f : 1.5f;
-            if (dist <= telegraphRadius) {
-                return GridType.PINK;
+            if (dn <= 0.165f) {
+                return GridType.LIGHT_PINK;
             }
         }
 
