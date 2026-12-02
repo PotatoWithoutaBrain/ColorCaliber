@@ -2,7 +2,6 @@ package com.ColorCaliber.frontend.grid;
 
 import com.ColorCaliber.frontend.entity.Entity;
 import com.ColorCaliber.frontend.entity.Player;
-import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.BeatListener;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
@@ -21,26 +20,21 @@ public class ColourGridArena implements BeatListener {
     public static final int SIMULTANEOUS_DIAMONDS = 3;
 
     private static final int FALLING_ATTACK_TRAIL_LENGTH = 3;
-    private static final int AUDIO_FRAMES_PER_BEAT = 1;
 
     // Level 1: Sweeps & X Strike (40 frames)
-    private static final float LEVEL1_BPM = 100f;
     private static final int LEVEL1_TOTAL_FRAMES = 40;
 
     // Level 2: Spiral thump (20 frames, hits on 0, 5, 10, 15)
-    private static final float LEVEL2_BPM = 110f;
     private static final int LEVEL2_FRAMES_PER_THUMP = 4;
     private static final int LEVEL2_TOTAL_FRAMES = 20;
     private static final float LEVEL2_SPIRAL_TWIST = 0.26f;
     private static final float[] LEVEL2_ARM_HALF_WIDTHS = new float[] { 1.45f, 1.05f, 0.72f, 0.50f, 0.45f };
 
     // Level 3: Circle into rings (20 frames)
-    private static final float LEVEL3_BPM = 120f;
     private static final int LEVEL3_TOTAL_FRAMES = 20;
     private static final int LEVEL3_RING_INTERVAL = 4;
 
     // Level 4: Ripple drops (24 frames, 4 stones)
-    private static final float LEVEL4_BPM = 130f;
     private static final int LEVEL4_TOTAL_FRAMES = 24;
     private static final int[] LEVEL4_STONE_FRAMES = new int[] { 0, 6, 12, 18 };
     private static final int[][] LEVEL4_STONE_POSITIONS = new int[][] {
@@ -68,7 +62,6 @@ public class ColourGridArena implements BeatListener {
     private boolean verticalSweepTurn;
     private int sweepStep;
     private int currentPatternFrame;
-    private float fallbackAudioClock;
 
     private int diamondsCollected;
     private final List<GridCell> activeDiamondCells;
@@ -136,7 +129,6 @@ public class ColourGridArena implements BeatListener {
         this.verticalSweepTurn = true;
         this.sweepStep = -(rows - 1);
         this.currentPatternFrame = 0;
-        this.fallbackAudioClock = 0f;
     }
 
     private boolean isSafeZone(GridType type) {
@@ -174,7 +166,6 @@ public class ColourGridArena implements BeatListener {
         }
 
         resetSweepState();
-        this.currentPatternFrame = computeAudioPatternFrame(0f);
         this.diamondsCollected = 0;
         this.activeDiamondCells.clear();
         spawnMissingDiamonds(playerCenterX, playerCenterY);
@@ -256,12 +247,6 @@ public class ColourGridArena implements BeatListener {
 
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
 
-        int audioFrame = computeAudioPatternFrame(delta);
-        if (audioFrame != currentPatternFrame) {
-            currentPatternFrame = audioFrame;
-            applyActiveRedSweep();
-        }
-
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
                 cells[c][r].update(delta);
@@ -300,46 +285,20 @@ public class ColourGridArena implements BeatListener {
 
     @Override
     public void onBeat(int beatIndex) {
+        currentPatternFrame = (currentPatternFrame + 1) % getTotalFramesForCurrentRound();
         stepFallingRedAttacksOnBeat();
         applyActiveRedSweep();
     }
 
-    /**
-     * Computes the current loop frame directly from the audio playback clock
-     * (falling back to elapsed time only when no music is playing).
-     */
-    private int computeAudioPatternFrame(float delta) {
-        float bpm;
-        int totalFrames;
-
+    private int getTotalFramesForCurrentRound() {
         if (currentRound == 1) {
-            bpm = LEVEL1_BPM;
-            totalFrames = LEVEL1_TOTAL_FRAMES;
+            return LEVEL1_TOTAL_FRAMES;
         } else if (currentRound == 2) {
-            bpm = LEVEL2_BPM;
-            totalFrames = LEVEL2_TOTAL_FRAMES;
+            return LEVEL2_TOTAL_FRAMES;
         } else if (currentRound == 3) {
-            bpm = LEVEL3_BPM;
-            totalFrames = LEVEL3_TOTAL_FRAMES;
-        } else {
-            bpm = LEVEL4_BPM;
-            totalFrames = LEVEL4_TOTAL_FRAMES;
+            return LEVEL3_TOTAL_FRAMES;
         }
-
-        AudioManager audio = AudioManager.getInstance();
-        float clockSeconds;
-        if (audio != null && audio.isMusicPlaying()) {
-            clockSeconds = audio.getMusicPosition();
-            fallbackAudioClock = clockSeconds;
-        } else {
-            fallbackAudioClock += delta;
-            clockSeconds = fallbackAudioClock;
-        }
-
-        float framesPerSecond = (bpm / 60f) * AUDIO_FRAMES_PER_BEAT;
-        int rawFrame = (int) Math.floor(clockSeconds * framesPerSecond);
-        int wrapped = rawFrame % totalFrames;
-        return wrapped < 0 ? wrapped + totalFrames : wrapped;
+        return LEVEL4_TOTAL_FRAMES;
     }
 
     private void stepFallingRedAttacksOnBeat() {
