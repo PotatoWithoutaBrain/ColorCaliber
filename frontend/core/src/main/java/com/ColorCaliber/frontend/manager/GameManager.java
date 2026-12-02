@@ -35,7 +35,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public static final int SMG_COST = 30;
     public static final float LEVEL_1_BPM = 100f;
     public static final float BPM_INCREMENT_PER_LEVEL = 10f;
-    public static final int BEAT_SUBDIVISIONS = 2;
+    public static final int BEAT_SUBDIVISIONS = 1;
 
     private static GameManager instance;
 

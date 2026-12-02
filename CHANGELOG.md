@@ -5,6 +5,20 @@ Please track your progress here so that your contributions are clear
 Add an entry when you changed something ya, don't forget the date
 Lock in
 
+## \[02-12-2026\] - Joses - Stage-Specific Background Music (Levels 1–4)
+  
+### Added
+  
+* Added `getMusicPath()` to `RoundState` and implemented it across `RoundOneState`, `RoundTwoState`, `RoundThreeState`, and `RoundFourState` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/round/`), mapping each stage to `music/BGM_Level_1.mp3` through `music/BGM_Level_4.mp3`.
+* Added `playLevelMusic(int level)` to `AudioManager`
+(`frontend/core/src/main/java/com/ColorCaliber/frontend/manager/AudioManager.java`) to load and loop level-specific BGM tracks with a fallback path check. 
+  
+### Changed 
+ 
+* Updated `AbstractRoundState.enter()` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/round/AbstractRoundState.java`) to switch background music to the entering stage's track on round progression, game restarts, and `F1`–`F4` level jumps.
+* Updated `AudioManager.playLevelMusic()` to delegate to `playLevelMusic(1)` for backwards compatibility.
+* Updated `PlayingState.enter()` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/PlayingState.java`) to play the active round's BGM instead of always defaulting to Level 1.
+
 ## \[30-11-2026\] - Joses - Beat-Synced Red Tile Movement (Observer Pattern)
     
 ### Added
