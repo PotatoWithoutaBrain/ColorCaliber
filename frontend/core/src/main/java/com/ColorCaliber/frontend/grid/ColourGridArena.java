@@ -70,6 +70,11 @@ public class ColourGridArena implements BeatListener {
     private int diamondsCollected;
     private final List<GridCell> activeDiamondCells;
 
+    private boolean deathSequenceActive;
+    private float deathSequenceTimer;
+    private int deathOriginCol;
+    private int deathOriginRow;
+
     public interface BlueGridListener {
         void onBlueGridCollected();
         void onDiamondCollected(int collectedCount, int totalCount);
@@ -126,6 +131,8 @@ public class ColourGridArena implements BeatListener {
 
         this.currentRound = 1;
         this.currentPatternName = "Isometric Stage: Alternating Red Sweeps";
+        this.deathSequenceActive = false;
+        this.deathSequenceTimer = 0f;
         resetSweepState();
     }
 
@@ -143,13 +150,17 @@ public class ColourGridArena implements BeatListener {
     public void generatePatternForRound(int round, float playerCenterX, float playerCenterY) {
         this.currentRound = Math.max(1, round);
         this.fallingRedAttacks.clear();
+        this.deathSequenceActive = false;
+        this.deathSequenceTimer = 0f;
 
         if (this.currentRound == 2) {
             this.currentPatternName = "Level 2: Spiral Thump";
         } else if (this.currentRound == 3) {
             this.currentPatternName = "Level 3: Circle into Rings";
-        } else if (this.currentRound >= 4) {
+        } else if (this.currentRound == 4) {
             this.currentPatternName = "Level 4: Ripple Drops";
+        } else if (this.currentRound >= 5) {
+            this.currentPatternName = "Level 5: Space Invader Boss Arena";
         } else {
             this.currentPatternName = "Level 1: Alternating Red Sweeps";
         }
@@ -293,6 +304,57 @@ public class ColourGridArena implements BeatListener {
         dotMatrixWalls.update(delta, -1, -1, null);
     }
 
+    public void triggerPlayerDeath(float playerCenterX, float playerFeetY) {
+        this.deathSequenceActive = true;
+        this.deathSequenceTimer = 0f;
+        this.fallingRedAttacks.clear();
+        GridCell cell = getCellAt(playerCenterX, playerFeetY);
+        if (cell != null) {
+            this.deathOriginCol = cell.getCol();
+            this.deathOriginRow = cell.getRow();
+        } else {
+            this.deathOriginCol = cols / 2;
+            this.deathOriginRow = rows / 2;
+        }
+    }
+
+    public void updateDeathSequence(float delta) {
+        dotMatrixWalls.update(delta, -1, -1, null);
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                cells[c][r].update(delta);
+            }
+        }
+        if (!deathSequenceActive) {
+            return;
+        }
+
+        deathSequenceTimer += delta;
+        float waveRadius = deathSequenceTimer * 11.0f;
+        float pulseRadius = (deathSequenceTimer * 7.5f) % 10f;
+
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                float dc = c - deathOriginCol;
+                float dr = r - deathOriginRow;
+                float dist = (float) Math.sqrt(dc * dc + dr * dr);
+
+                if (dist <= waveRadius - 2.2f) {
+                    float ringDelta = Math.abs((dist % 10f) - pulseRadius);
+                    if (ringDelta < 0.9f) {
+                        cells[c][r].setCurrentType(GridType.PINK);
+                    } else {
+                        cells[c][r].setCurrentType(GridType.RED);
+                    }
+                } else if (dist <= waveRadius - 1.0f) {
+                    cells[c][r].setCurrentType(GridType.PINK);
+                } else if (dist <= waveRadius) {
+                    cells[c][r].setCurrentType(GridType.LIGHT_PINK);
+                }
+            }
+        }
+    }
+
     @Override
     public void onBeat(int beatIndex) {
         currentPatternFrame = (currentPatternFrame + 1) % getTotalFramesForCurrentRound();
@@ -394,7 +456,11 @@ public class ColourGridArena implements BeatListener {
         if (currentRound == 3) {
             return evaluateLevel3CircleIntoRings(c, r, currentPatternFrame);
         }
-        return evaluateLevel4RippleDrops(c, r, currentPatternFrame);
+        if (currentRound == 4) {
+            return evaluateLevel4RippleDrops(c, r, currentPatternFrame);
+        }
+        // Level 5 (Boss): red hazards are driven by Space Invader wall ship attacks
+        return null;
     }
 
     /**
@@ -601,7 +667,7 @@ public class ColourGridArena implements BeatListener {
         float colF = (relY / halfH + relX / halfW) * 0.5f;
         float rowF = (relY / halfH - relX / halfW) * 0.5f;
 
-        float margin = 0.35f;
+        float margin = Math.max(0.35f, (entity.getWidth() / TILE_WIDTH) * 0.48f);
         float clampedCol = MathUtils.clamp(colF, margin, cols - 1f - margin);
         float clampedRow = MathUtils.clamp(rowF, margin, rows - 1f - margin);
 

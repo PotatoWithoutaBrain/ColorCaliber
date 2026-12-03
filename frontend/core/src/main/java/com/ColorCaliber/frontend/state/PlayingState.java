@@ -82,6 +82,8 @@ public class PlayingState implements GameState {
             gameManager.jumpToLevel(3);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F4)) {
             gameManager.jumpToLevel(4);
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.F7)) {
+            gameManager.jumpToLevel(5);
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
             gameManager.onPlayerDeath();
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F6)) {

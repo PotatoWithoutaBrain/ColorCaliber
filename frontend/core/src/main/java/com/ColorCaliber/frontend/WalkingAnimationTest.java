@@ -46,7 +46,7 @@ import java.util.List;
 public class WalkingAnimationTest extends ApplicationAdapter {
     public static final float SCREEN_WIDTH = 1200f;
     public static final float SCREEN_HEIGHT = 800f;
-    private static final float CROSSHAIR_SIZE = 32f;
+    private static final float CROSSHAIR_SIZE = 18f;
 
     private static class TestBullet {
         float x, y, vx, vy;
@@ -119,7 +119,10 @@ public class WalkingAnimationTest extends ApplicationAdapter {
         animation = new DirectionalAnimation("skeleton_walk.png", 64, 64, 0.08f, 0.09f);
 
         // Load custom crosshair PNG
-        if (Gdx.files != null && Gdx.files.internal("crosshair.png").exists()) {
+        if (Gdx.files != null && Gdx.files.internal("crosshair_white.png").exists()) {
+            crosshairTexture = new Texture(Gdx.files.internal("crosshair_white.png"));
+            crosshairTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        } else if (Gdx.files != null && Gdx.files.internal("crosshair.png").exists()) {
             crosshairTexture = new Texture(Gdx.files.internal("crosshair.png"));
             crosshairTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         }

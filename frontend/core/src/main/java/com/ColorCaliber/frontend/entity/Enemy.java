@@ -1,6 +1,8 @@
 package com.ColorCaliber.frontend.entity;
 
-import com.ColorCaliber.frontend.animation.EnemyType2Animation;
+import com.ColorCaliber.frontend.animation.EnemySpriteAnimation;
+import com.ColorCaliber.frontend.animation.EnemySpriteAnimation.AnimState;
+import com.ColorCaliber.frontend.animation.EnemySpriteAnimation.SpriteProfile;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.pool.Poolable;
 import com.badlogic.gdx.graphics.Color;
@@ -10,17 +12,19 @@ import com.badlogic.gdx.math.MathUtils;
 
 /**
  * Pooled Enemy entity for ColorCaliber bullet-hell encounters.
- * Rendered as a colored rectangle with a health bar above it.
+ * Supports multi-animation directional sprites (Ziplock, Xtal, Omnidroid, Boss)
+ * as well as scaled grid hitboxes and multi-phase mini-boss encounters.
  */
 public class Enemy extends Entity implements Poolable {
 
     public enum EnemyType {
-        SHOOTER,
+        SHOOTER,       // Enemy 1: Ziplock (1x grid)
         SPINNER,
         DASHER,
-        BOSS,
-        ENEMY_TYPE_2,
-        ENEMY_TYPE_3
+        BOSS,          // Level 5 Boss: Tung Tung Sahur (placeholder)
+        ENEMY_TYPE_2,  // Enemy 2: Xtal (1x grid, burst shooter)
+        ENEMY_TYPE_3,  // Enemy 3: Laser sniper (2x grid)
+        OMNIDROID      // Enemy 4: Mini-boss (4x grid, 2 lives / second phase)
     }
 
     private enum LaserPhase {
@@ -31,18 +35,30 @@ public class Enemy extends Entity implements Poolable {
 
     private static final Color ENEMY_BULLET_RED = new Color(0.95f, 0.2f, 0.25f, 1f);
     private static final Color ENEMY_BULLET_PURPLE = new Color(0.85f, 0.30f, 1.0f, 1f);
+    private static final Color ENEMY_BULLET_ORANGE = new Color(1.0f, 0.55f, 0.15f, 1f);
+    private static final Color ENEMY_BULLET_GOLD = new Color(1.0f, 0.85f, 0.22f, 1f);
+
     private static final int CIRCLE_BULLET_COUNT = 12;
-    private static final float TYPE_2_SPRITE_SIZE = 58f;
-    private static final int TYPE_2_FIRE_FRAME = 4;
+    private static final float BASE_SPRITE_SIZE = 82f;
+    private static final float ENEMY_3_SPRITE_SIZE = 136f;
+    private static final float OMNIDROID_SPRITE_SIZE = 196f;
+    private static final float BOSS_SPRITE_SIZE = 172f;
+
+    private static final int SINGLE_FIRE_FRAME = 4;
+    private static final int[] XTAL_BURST_FRAMES = new int[] { 2, 5, 8 };
+
     private static final float LASER_AIM_DURATION = 1.0f;
     private static final float LASER_FIRE_DURATION = 0.35f;
     private static final float LASER_LENGTH = 1400f;
-    private static final float LASER_HALF_WIDTH = 10f;
+    private static final float LASER_HALF_WIDTH = 14f;
     private static final float LASER_DAMAGE = 25f;
 
     private EnemyType type;
     private float hp;
     private float maxHp;
+    private int lives;
+    private int maxLives;
+    private int phase;
     private float speed;
     private float shootTimer;
     private float shootInterval;
@@ -52,10 +68,15 @@ public class Enemy extends Entity implements Poolable {
     private float strafeTimer;
     private boolean active;
     private boolean dying;
+    private boolean secondPhaseTransitioning;
+    private boolean taunting;
 
-    private EnemyType2Animation type2Animation;
+    private EnemySpriteAnimation spriteAnimation;
+    private float spriteRenderSize = BASE_SPRITE_SIZE;
     private boolean attackFiredThisAnim;
+    private int burstShotsFired;
     private boolean nextShotIsCircular;
+    private int bossAttackIndex;
 
     private LaserPhase laserPhase;
     private float laserTimer;
@@ -80,12 +101,20 @@ public class Enemy extends Entity implements Poolable {
         this.hitFlashTimer = 0f;
         this.active = true;
         this.dying = false;
+        this.secondPhaseTransitioning = false;
+        this.taunting = false;
         this.attackFiredThisAnim = false;
-        this.nextShotIsCircular = true;
+        this.burstShotsFired = 0;
+        this.nextShotIsCircular = false;
+        this.bossAttackIndex = 0;
 
-        this.width = 32f;
-        this.height = 32f;
+        this.width = 40f;
+        this.height = 40f;
+        this.spriteRenderSize = BASE_SPRITE_SIZE;
         this.maxHp = 200f;
+        this.lives = 1;
+        this.maxLives = 1;
+        this.phase = 1;
         this.speed = 95f;
         this.shootInterval = 2.0f;
         this.strafeDir = MathUtils.randomBoolean() ? 1f : -1f;
@@ -95,28 +124,79 @@ public class Enemy extends Entity implements Poolable {
         this.laserAngleRad = 0f;
         this.laserDealtDamage = false;
 
-        if (type == EnemyType.ENEMY_TYPE_2) {
-            this.shootInterval = 2.4f;
-            this.color.set(0.78f, 0.22f, 0.92f, 1f);
-            if (EnemyType2Animation.isAvailable()) {
-                if (this.type2Animation == null) {
-                    this.type2Animation = new EnemyType2Animation();
-                }
-                this.type2Animation.reset();
+        SpriteProfile profile = resolveProfile(type);
+        if (profile != null && EnemySpriteAnimation.isAvailable(profile)) {
+            if (this.spriteAnimation == null) {
+                this.spriteAnimation = new EnemySpriteAnimation(profile);
+            } else {
+                this.spriteAnimation.setProfile(profile);
             }
+        } else if (this.spriteAnimation != null) {
+            this.spriteAnimation = null;
+        }
+
+        if (type == EnemyType.ENEMY_TYPE_2) {
+            this.shootInterval = 2.3f;
+            this.color.set(0.78f, 0.22f, 0.92f, 1f);
         } else if (type == EnemyType.ENEMY_TYPE_3) {
+            // 2 grid big
+            this.width = 64f;
+            this.height = 64f;
+            this.spriteRenderSize = ENEMY_3_SPRITE_SIZE;
+            this.maxHp = 280f;
             this.shootInterval = 3.2f;
             this.speed = 80f;
             this.color.set(0.98f, 0.52f, 0.12f, 1f);
+        } else if (type == EnemyType.OMNIDROID) {
+            // Mini-boss: 4 grid big, 2 lives (with second phase)
+            this.width = 128f;
+            this.height = 128f;
+            this.spriteRenderSize = OMNIDROID_SPRITE_SIZE;
+            this.maxHp = 420f;
+            this.lives = 2;
+            this.maxLives = 2;
+            this.speed = 85f;
+            this.shootInterval = 2.1f;
+            this.color.set(0.45f, 0.48f, 0.55f, 1f);
+        } else if (type == EnemyType.BOSS) {
+            // Level 5 Boss (Tung Tung Sahur placeholder)
+            this.width = 96f;
+            this.height = 96f;
+            this.spriteRenderSize = BOSS_SPRITE_SIZE;
+            this.maxHp = 1600f;
+            this.speed = 92f;
+            this.shootInterval = 1.45f;
+            this.color.set(0.76f, 0.45f, 0.18f, 1f);
         } else {
-            this.color.set(0.92f, 0.18f, 0.22f, 1f); // Red Box
+            // Enemy 1 (Ziplock)
+            this.color.set(0.92f, 0.18f, 0.22f, 1f);
         }
 
         this.hp = this.maxHp;
-        this.shootTimer = MathUtils.random(0.5f, shootInterval);
+        this.shootTimer = MathUtils.random(0.6f, shootInterval);
         this.x = MathUtils.clamp(spawnX, 0f, arenaWidth - width);
         this.y = MathUtils.clamp(spawnY, 0f, arenaHeight - height);
         updateBounds();
+    }
+
+    private static SpriteProfile resolveProfile(EnemyType type) {
+        if (type == null) {
+            return null;
+        }
+        switch (type) {
+            case SHOOTER:
+                return SpriteProfile.ZIPLOCK;
+            case ENEMY_TYPE_2:
+                return SpriteProfile.XTAL;
+            case ENEMY_TYPE_3:
+                return SpriteProfile.ENEMY_3;
+            case OMNIDROID:
+                return SpriteProfile.OMNIDROID;
+            case BOSS:
+                return SpriteProfile.TUNG_TUNG_SAHUR;
+            default:
+                return null;
+        }
     }
 
     @Override
@@ -127,9 +207,9 @@ public class Enemy extends Entity implements Poolable {
         if (!active) return;
 
         if (dying) {
-            if (type2Animation != null) {
-                type2Animation.update(delta);
-                if (type2Animation.isCurrentAnimationFinished()) {
+            if (spriteAnimation != null) {
+                spriteAnimation.update(delta);
+                if (spriteAnimation.isCurrentAnimationFinished()) {
                     dying = false;
                     active = false;
                 }
@@ -144,6 +224,18 @@ public class Enemy extends Entity implements Poolable {
             hitFlashTimer -= delta;
         }
 
+        if (secondPhaseTransitioning) {
+            if (spriteAnimation != null) {
+                spriteAnimation.update(delta);
+                if (spriteAnimation.isCurrentAnimationFinished()) {
+                    completeSecondPhaseTransition();
+                }
+            } else {
+                completeSecondPhaseTransition();
+            }
+            return;
+        }
+
         strafeTimer -= delta;
         if (strafeTimer <= 0f) {
             strafeDir = -strafeDir;
@@ -154,28 +246,30 @@ public class Enemy extends Entity implements Poolable {
         float dy = player.getCenterY() - getCenterY();
         float dist = (float) Math.sqrt(dx * dx + dy * dy);
 
-        boolean usesType2Anim = usesType2Sprite();
-        boolean isType2Attacking = usesType2Anim && (
-            type2Animation.getState() == EnemyType2Animation.AnimState.SHOOTING
-                || type2Animation.getState() == EnemyType2Animation.AnimState.CIRCULAR_SHOOTING
-        );
+        boolean hasAnimatedSprite = usesSprite();
+        boolean isAnimatedShooting = hasAnimatedSprite
+            && spriteAnimation.getState() == AnimState.SHOOTING
+            && spriteAnimation.hasDedicatedState(AnimState.SHOOTING);
         boolean isLaserLocked = (type == EnemyType.ENEMY_TYPE_3 && laserPhase == LaserPhase.FIRING);
 
         float lastMoveX = 0f;
         float lastMoveY = 0f;
 
-        if (!isLaserLocked && !isType2Attacking && dist > 0.001f) {
+        if (!isLaserLocked && !isAnimatedShooting && dist > 0.001f) {
             float dirX = dx / dist;
             float dirY = dy / dist;
             float perpX = -dirY * strafeDir;
             float perpY = dirX * strafeDir;
 
+            float preferredOuter = (type == EnemyType.OMNIDROID || type == EnemyType.BOSS) ? 240f : 200f;
+            float preferredInner = (type == EnemyType.OMNIDROID || type == EnemyType.BOSS) ? 140f : 120f;
+
             float moveX;
             float moveY;
-            if (dist > 200f) {
+            if (dist > preferredOuter) {
                 moveX = dirX * 0.85f + perpX * 0.35f;
                 moveY = dirY * 0.85f + perpY * 0.35f;
-            } else if (dist < 120f) {
+            } else if (dist < preferredInner) {
                 moveX = -dirX * 0.65f + perpX * 0.75f;
                 moveY = -dirY * 0.65f + perpY * 0.75f;
             } else {
@@ -197,10 +291,18 @@ public class Enemy extends Entity implements Poolable {
         updateBounds();
 
         if (type == EnemyType.ENEMY_TYPE_3) {
-            updateLaserAttack(delta, player);
-        } else if (usesType2Anim) {
-            updateType2AnimationAndCombat(delta, player, bulletPool, dx, dy, lastMoveX, lastMoveY);
+            updateLaserAttack(delta, player, dx, dy, lastMoveX, lastMoveY);
+        } else if (hasAnimatedSprite && spriteAnimation.hasDedicatedState(AnimState.SHOOTING)) {
+            updateAnimatedCombat(delta, player, bulletPool, dx, dy, lastMoveX, lastMoveY);
         } else {
+            if (hasAnimatedSprite) {
+                if (Math.abs(lastMoveX) > 0.001f || Math.abs(lastMoveY) > 0.001f) {
+                    spriteAnimation.setFacingFromVector(lastMoveX, lastMoveY);
+                } else {
+                    spriteAnimation.setFacingFromVector(dx, dy);
+                }
+                spriteAnimation.update(delta);
+            }
             shootTimer -= delta;
             if (shootTimer <= 0f) {
                 firePattern(player, bulletPool);
@@ -209,70 +311,163 @@ public class Enemy extends Entity implements Poolable {
         }
     }
 
-    private void updateType2AnimationAndCombat(float delta, Player player, BulletPool bulletPool,
-                                               float toPlayerX, float toPlayerY,
-                                               float moveX, float moveY) {
-        EnemyType2Animation.AnimState animState = type2Animation.getState();
+    private void completeSecondPhaseTransition() {
+        secondPhaseTransitioning = false;
+        phase = 2;
+        hp = maxHp;
+        speed = 118f;
+        shootInterval = 1.65f;
+        shootTimer = 0.6f;
+        if (spriteAnimation != null) {
+            spriteAnimation.playState(AnimState.RUNNING);
+        }
+    }
 
-        if (animState == EnemyType2Animation.AnimState.SHOOTING
-            || animState == EnemyType2Animation.AnimState.CIRCULAR_SHOOTING) {
-            if (animState == EnemyType2Animation.AnimState.SHOOTING) {
-                type2Animation.setFacingFromVector(toPlayerX, toPlayerY);
-            }
-            type2Animation.update(delta);
+    private void updateAnimatedCombat(float delta, Player player, BulletPool bulletPool,
+                                      float toPlayerX, float toPlayerY,
+                                      float moveX, float moveY) {
+        AnimState animState = spriteAnimation.getState();
 
-            if (!attackFiredThisAnim && type2Animation.getCurrentFrameIndex() >= TYPE_2_FIRE_FRAME) {
-                if (animState == EnemyType2Animation.AnimState.CIRCULAR_SHOOTING) {
-                    fireCircularPattern(bulletPool);
+        if (animState == AnimState.SHOOTING) {
+            spriteAnimation.setFacingFromVector(toPlayerX, toPlayerY);
+            spriteAnimation.update(delta);
+
+            int frameIdx = spriteAnimation.getCurrentFrameIndex();
+            if (type == EnemyType.ENEMY_TYPE_2) {
+                if (nextShotIsCircular) {
+                    if (!attackFiredThisAnim && frameIdx >= SINGLE_FIRE_FRAME) {
+                        fireCircularPattern(bulletPool);
+                        attackFiredThisAnim = true;
+                    }
                 } else {
-                    fireAimedType2Pattern(player, bulletPool);
+                    while (burstShotsFired < XTAL_BURST_FRAMES.length
+                        && frameIdx >= XTAL_BURST_FRAMES[burstShotsFired]) {
+                        fireAimedBurstVolley(player, bulletPool, burstShotsFired);
+                        burstShotsFired++;
+                    }
                 }
+            } else if (!attackFiredThisAnim && frameIdx >= SINGLE_FIRE_FRAME) {
+                firePattern(player, bulletPool);
                 attackFiredThisAnim = true;
             }
 
-            if (type2Animation.isCurrentAnimationFinished()) {
-                type2Animation.playState(EnemyType2Animation.AnimState.RUNNING);
+            if (spriteAnimation.isCurrentAnimationFinished()) {
+                spriteAnimation.playState(AnimState.RUNNING);
+                if (type == EnemyType.ENEMY_TYPE_2) {
+                    nextShotIsCircular = !nextShotIsCircular;
+                }
                 shootTimer = shootInterval;
             }
         } else {
             if (Math.abs(moveX) > 0.001f || Math.abs(moveY) > 0.001f) {
-                type2Animation.setFacingFromVector(moveX, moveY);
+                spriteAnimation.setFacingFromVector(moveX, moveY);
             } else {
-                type2Animation.setFacingFromVector(toPlayerX, toPlayerY);
+                spriteAnimation.setFacingFromVector(toPlayerX, toPlayerY);
             }
-            type2Animation.update(delta);
+            spriteAnimation.update(delta);
 
             shootTimer -= delta;
             if (shootTimer <= 0f) {
-                type2Animation.setFacingFromVector(toPlayerX, toPlayerY);
+                spriteAnimation.setFacingFromVector(toPlayerX, toPlayerY);
                 attackFiredThisAnim = false;
-                if (nextShotIsCircular) {
-                    type2Animation.playState(EnemyType2Animation.AnimState.CIRCULAR_SHOOTING);
-                } else {
-                    type2Animation.playState(EnemyType2Animation.AnimState.SHOOTING);
-                }
-                nextShotIsCircular = !nextShotIsCircular;
+                burstShotsFired = 0;
+                spriteAnimation.playState(AnimState.SHOOTING);
             }
         }
     }
 
-    private void updateLaserAttack(float delta, Player player) {
+    /**
+     * Switches this enemy into post-player-death state (taunting/celebrating if supported).
+     */
+    public void onPlayerDied() {
+        if (!active || dying) {
+            return;
+        }
+        taunting = true;
+        secondPhaseTransitioning = false;
+        laserPhase = LaserPhase.IDLE;
+        hitFlashTimer = 0f;
+
+        if (spriteAnimation != null) {
+            spriteAnimation.setFacing(EnemySpriteAnimation.Direction.DOWN);
+            if (spriteAnimation.hasDedicatedState(AnimState.TAUNTING)) {
+                spriteAnimation.playState(AnimState.TAUNTING);
+            } else {
+                spriteAnimation.playState(AnimState.RUNNING);
+            }
+        }
+    }
+
+    /**
+     * Updates animations during the post-death showcase (taunting or finishing death anim).
+     */
+    public void updatePostPlayerDeath(float delta) {
+        if (!active) {
+            return;
+        }
+        if (dying) {
+            if (spriteAnimation != null) {
+                spriteAnimation.update(delta);
+                if (spriteAnimation.isCurrentAnimationFinished()) {
+                    dying = false;
+                    active = false;
+                }
+            } else {
+                dying = false;
+                active = false;
+            }
+            return;
+        }
+        if (spriteAnimation != null) {
+            spriteAnimation.update(delta);
+        }
+    }
+
+    private void updateLaserAttack(float delta, Player player,
+                                   float toPlayerX, float toPlayerY,
+                                   float moveX, float moveY) {
         if (laserPhase == LaserPhase.IDLE) {
+            if (spriteAnimation != null) {
+                if (spriteAnimation.getState() != AnimState.RUNNING) {
+                    spriteAnimation.playState(AnimState.RUNNING);
+                }
+                if (Math.abs(moveX) > 0.001f || Math.abs(moveY) > 0.001f) {
+                    spriteAnimation.setFacingFromVector(moveX, moveY);
+                } else {
+                    spriteAnimation.setFacingFromVector(toPlayerX, toPlayerY);
+                }
+                spriteAnimation.update(delta);
+            }
             shootTimer -= delta;
             if (shootTimer <= 0f) {
                 laserAngleRad = MathUtils.atan2(player.getCenterY() - getCenterY(), player.getCenterX() - getCenterX());
                 laserPhase = LaserPhase.AIMING;
                 laserTimer = LASER_AIM_DURATION;
                 laserDealtDamage = false;
+                if (spriteAnimation != null) {
+                    spriteAnimation.setFacingFromVector(MathUtils.cos(laserAngleRad), MathUtils.sin(laserAngleRad));
+                    spriteAnimation.playState(AnimState.SHOOTING);
+                }
             }
         } else if (laserPhase == LaserPhase.AIMING) {
+            if (spriteAnimation != null) {
+                spriteAnimation.setFacingFromVector(MathUtils.cos(laserAngleRad), MathUtils.sin(laserAngleRad));
+                spriteAnimation.update(delta * 0.5f);
+            }
             laserTimer -= delta;
             if (laserTimer <= 0f) {
                 laserPhase = LaserPhase.FIRING;
                 laserTimer = LASER_FIRE_DURATION;
                 laserDealtDamage = false;
+                if (spriteAnimation != null) {
+                    spriteAnimation.playState(AnimState.SHOOTING);
+                }
             }
         } else if (laserPhase == LaserPhase.FIRING) {
+            if (spriteAnimation != null) {
+                spriteAnimation.setFacingFromVector(MathUtils.cos(laserAngleRad), MathUtils.sin(laserAngleRad));
+                spriteAnimation.update(delta * 1.4f);
+            }
             if (!laserDealtDamage && !player.isDodgeRolling() && isPlayerHitByLaser(player)) {
                 player.takeDamage(LASER_DAMAGE);
                 laserDealtDamage = true;
@@ -281,6 +476,9 @@ public class Enemy extends Entity implements Poolable {
             if (laserTimer <= 0f) {
                 laserPhase = LaserPhase.IDLE;
                 shootTimer = shootInterval;
+                if (spriteAnimation != null) {
+                    spriteAnimation.playState(AnimState.RUNNING);
+                }
             }
         }
     }
@@ -318,23 +516,90 @@ public class Enemy extends Entity implements Poolable {
         spiralAngleRad += angleStep * 0.5f;
     }
 
-    private void fireAimedType2Pattern(Player player, BulletPool bulletPool) {
+    private void fireAimedBurstVolley(Player player, BulletPool bulletPool, int burstIndex) {
         float cx = getCenterX();
         float cy = getCenterY();
         float baseAngle = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
-        float spread = 12f * MathUtils.degreesToRadians;
-        for (int i = -1; i <= 1; i++) {
-            bulletPool.spawnBullet(cx, cy, 9f, baseAngle + i * spread, 235f, 16f,
+        float spread = 8f * MathUtils.degreesToRadians;
+        // Rapid 3-shot burst: center shot + flanking shots on final beat of burst
+        if (burstIndex == 1) {
+            for (int i = -1; i <= 1; i++) {
+                bulletPool.spawnBullet(cx, cy, 9f, baseAngle + i * spread, 245f, 14f,
+                    false, ENEMY_BULLET_PURPLE, arenaWidth, arenaHeight);
+            }
+        } else {
+            bulletPool.spawnBullet(cx, cy, 9.5f, baseAngle, 255f, 15f,
                 false, ENEMY_BULLET_PURPLE, arenaWidth, arenaHeight);
         }
     }
 
-    private void firePattern(Player player, BulletPool bulletPool) {
+    private void fireOmnidroidPattern(Player player, BulletPool bulletPool) {
         float cx = getCenterX();
         float cy = getCenterY();
+        float baseAngle = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
+
+        int fanCount = (phase >= 2) ? 7 : 5;
+        int half = fanCount / 2;
+        float spread = 11f * MathUtils.degreesToRadians;
+        for (int i = -half; i <= half; i++) {
+            bulletPool.spawnBullet(cx, cy, 11f, baseAngle + i * spread, phase >= 2 ? 250f : 225f, 18f,
+                false, ENEMY_BULLET_ORANGE, arenaWidth, arenaHeight);
+        }
+
+        if (phase >= 2) {
+            int ringCount = 10;
+            float ringStep = MathUtils.PI2 / ringCount;
+            for (int i = 0; i < ringCount; i++) {
+                bulletPool.spawnBullet(cx, cy, 9.5f, spiralAngleRad + i * ringStep, 185f, 15f,
+                    false, ENEMY_BULLET_RED, arenaWidth, arenaHeight);
+            }
+            spiralAngleRad += ringStep * 0.5f;
+        }
+    }
+
+    private void fireBossPattern(Player player, BulletPool bulletPool) {
+        float cx = getCenterX();
+        float cy = getCenterY();
+        float baseAngle = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
+
+        int mode = bossAttackIndex % 3;
+        bossAttackIndex++;
+
+        if (mode == 0) {
+            int ringCount = 16;
+            float step = MathUtils.PI2 / ringCount;
+            for (int i = 0; i < ringCount; i++) {
+                bulletPool.spawnBullet(cx, cy, 10.5f, spiralAngleRad + i * step, 210f, 18f,
+                    false, ENEMY_BULLET_GOLD, arenaWidth, arenaHeight);
+            }
+            spiralAngleRad += step * 0.5f;
+        } else if (mode == 1) {
+            float spread = 10f * MathUtils.degreesToRadians;
+            for (int i = -3; i <= 3; i++) {
+                bulletPool.spawnBullet(cx, cy, 11f, baseAngle + i * spread, 265f, 20f,
+                    false, ENEMY_BULLET_ORANGE, arenaWidth, arenaHeight);
+            }
+        } else {
+            int spiralArms = 6;
+            float step = MathUtils.PI2 / spiralArms;
+            for (int i = 0; i < spiralArms; i++) {
+                bulletPool.spawnBullet(cx, cy, 10f, baseAngle + spiralAngleRad + i * step, 235f, 18f,
+                    false, ENEMY_BULLET_RED, arenaWidth, arenaHeight);
+            }
+            spiralAngleRad += 0.35f;
+        }
+    }
+
+    private void firePattern(Player player, BulletPool bulletPool) {
         if (type == EnemyType.ENEMY_TYPE_2) {
             fireCircularPattern(bulletPool);
+        } else if (type == EnemyType.OMNIDROID) {
+            fireOmnidroidPattern(player, bulletPool);
+        } else if (type == EnemyType.BOSS) {
+            fireBossPattern(player, bulletPool);
         } else {
+            float cx = getCenterX();
+            float cy = getCenterY();
             float angleToPlayer = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
             bulletPool.spawnBullet(cx, cy, 10f, angleToPlayer, 220f, 20f,
                 false, ENEMY_BULLET_RED, arenaWidth, arenaHeight);
@@ -342,46 +607,69 @@ public class Enemy extends Entity implements Poolable {
     }
 
     public void takeDamage(float damage) {
-        if (!active || dying) return;
+        if (!active || dying || secondPhaseTransitioning || taunting) return;
         hp -= damage;
         hitFlashTimer = 0.1f;
         if (hp <= 0f) {
             hp = 0f;
-            if (usesType2Sprite()) {
+            if (lives > 1) {
+                lives--;
+                secondPhaseTransitioning = true;
+                hitFlashTimer = 0f;
+                if (spriteAnimation != null && spriteAnimation.hasDedicatedState(AnimState.SECOND_PHASE)) {
+                    spriteAnimation.playState(AnimState.SECOND_PHASE);
+                } else {
+                    completeSecondPhaseTransition();
+                }
+                return;
+            }
+
+            lives = 0;
+            if (usesSprite()) {
                 dying = true;
                 hitFlashTimer = 0f;
-                type2Animation.playState(EnemyType2Animation.AnimState.DEATH);
+                spriteAnimation.playState(AnimState.DEATH);
             } else {
                 active = false;
             }
         }
     }
 
-    public boolean usesType2Sprite() {
-        return type == EnemyType.ENEMY_TYPE_2
-            && type2Animation != null
-            && EnemyType2Animation.isAvailable();
+    public boolean usesSprite() {
+        return spriteAnimation != null;
     }
 
     public void render(SpriteBatch batch) {
-        if (!active || !usesType2Sprite()) return;
+        if (!active || !usesSprite()) return;
 
-        float drawX = x + (width - TYPE_2_SPRITE_SIZE) * 0.5f;
-        float drawY = y - 4f;
+        float drawW = spriteRenderSize;
+        float drawH = spriteRenderSize;
 
         if (dying) {
-            float progress = type2Animation.getCurrentAnimationProgress();
+            float progress = spriteAnimation.getCurrentAnimationProgress();
             float alpha = progress > 0.7f
                 ? MathUtils.clamp(1f - (progress - 0.7f) / 0.3f, 0f, 1f)
                 : 1f;
+            if (!spriteAnimation.hasDedicatedState(AnimState.DEATH)) {
+                float shrink = 1f - 0.35f * progress;
+                drawW *= shrink;
+                drawH *= shrink;
+                alpha = 1f - progress;
+            }
             batch.setColor(1f, 1f, 1f, alpha);
+        } else if (secondPhaseTransitioning) {
+            batch.setColor(1f, 0.72f, 0.25f, 1f);
         } else if (hitFlashTimer > 0f) {
             batch.setColor(1f, 0.45f, 0.45f, 1f);
+        } else if (type == EnemyType.OMNIDROID && phase >= 2) {
+            batch.setColor(1f, 0.78f, 0.78f, 1f);
         } else {
             batch.setColor(Color.WHITE);
         }
 
-        type2Animation.draw(batch, drawX, drawY, TYPE_2_SPRITE_SIZE, TYPE_2_SPRITE_SIZE);
+        float drawX = x + (width - drawW) * 0.5f;
+        float drawY = y - (drawH * 0.06f);
+        spriteAnimation.draw(batch, drawX, drawY, drawW, drawH);
         batch.setColor(Color.WHITE);
     }
 
@@ -389,30 +677,7 @@ public class Enemy extends Entity implements Poolable {
     public void render(ShapeRenderer shapeRenderer) {
         if (!active) return;
 
-        if (usesType2Sprite()) {
-            float shadowAlpha = 0.38f;
-            if (dying) {
-                shadowAlpha *= (1f - type2Animation.getCurrentAnimationProgress());
-            }
-            if (shadowAlpha > 0.01f) {
-                float shadowW = width * 1.15f;
-                float shadowH = height * 0.40f;
-                shapeRenderer.setColor(0f, 0f, 0f, shadowAlpha);
-                shapeRenderer.ellipse(
-                    getCenterX() - shadowW * 0.5f,
-                    y + 2f - shadowH * 0.5f,
-                    shadowW,
-                    shadowH
-                );
-            }
-
-            if (!dying) {
-                renderHealthBar(shapeRenderer, y + TYPE_2_SPRITE_SIZE + 2f);
-            }
-            return;
-        }
-
-        if (type == EnemyType.ENEMY_TYPE_3 && laserPhase != LaserPhase.IDLE) {
+        if (type == EnemyType.ENEMY_TYPE_3 && laserPhase != LaserPhase.IDLE && !dying && !taunting) {
             float startX = getCenterX();
             float startY = getCenterY();
             float endX = startX + MathUtils.cos(laserAngleRad) * LASER_LENGTH;
@@ -431,6 +696,32 @@ public class Enemy extends Entity implements Poolable {
             }
         }
 
+        if (usesSprite()) {
+            float shadowAlpha = 0.38f;
+            if (dying) {
+                shadowAlpha *= (1f - spriteAnimation.getCurrentAnimationProgress());
+            }
+            if (shadowAlpha > 0.01f) {
+                float shadowW = width * 1.15f;
+                float shadowH = height * 0.40f;
+                shapeRenderer.setColor(0f, 0f, 0f, shadowAlpha);
+                shapeRenderer.ellipse(
+                    getCenterX() - shadowW * 0.5f,
+                    y + 2f - shadowH * 0.5f,
+                    shadowW,
+                    shadowH
+                );
+            }
+
+            if (!dying && !taunting) {
+                float barOffsetRatio = (type == EnemyType.OMNIDROID || type == EnemyType.BOSS)
+                    ? 0.84f
+                    : (type == EnemyType.ENEMY_TYPE_3 ? 0.80f : 0.76f);
+                renderHealthBar(shapeRenderer, y + spriteRenderSize * barOffsetRatio + 4f);
+            }
+            return;
+        }
+
         if (hitFlashTimer > 0f) {
             shapeRenderer.setColor(1f, 0.7f, 0.7f, 1f);
         } else {
@@ -438,17 +729,18 @@ public class Enemy extends Entity implements Poolable {
         }
         shapeRenderer.rect(x, y, width, height);
 
-        // Inner shade for crisp box look
         shapeRenderer.setColor(color.r * 0.7f, color.g * 0.6f, color.b * 0.65f, 1f);
-        shapeRenderer.rect(x + 3f, y + 3f, width - 6f, height - 6f);
+        shapeRenderer.rect(x + 4f, y + 4f, width - 8f, height - 8f);
 
-        renderHealthBar(shapeRenderer, y + height + 6f);
+        if (!taunting) {
+            renderHealthBar(shapeRenderer, y + height + 6f);
+        }
     }
 
     private void renderHealthBar(ShapeRenderer shapeRenderer, float barY) {
-        float barWidth = width + 8f;
-        float barHeight = 5f;
-        float barX = x - 4f;
+        float barWidth = Math.max(width + 8f, 44f);
+        float barHeight = (type == EnemyType.OMNIDROID || type == EnemyType.BOSS) ? 8f : 5f;
+        float barX = getCenterX() - barWidth * 0.5f;
         float hpRatio = maxHp > 0f ? MathUtils.clamp(hp / maxHp, 0f, 1f) : 0f;
 
         shapeRenderer.setColor(0.12f, 0.12f, 0.15f, 0.9f);
@@ -459,6 +751,23 @@ public class Enemy extends Entity implements Poolable {
 
         shapeRenderer.setColor(1f - hpRatio * 0.65f, 0.2f + hpRatio * 0.7f, 0.2f, 1f);
         shapeRenderer.rect(barX, barY, barWidth * hpRatio, barHeight);
+
+        if (maxLives > 1) {
+            float pipSize = 8f;
+            float pipGap = 5f;
+            float pipsY = barY + barHeight + 4f;
+            for (int i = 0; i < maxLives; i++) {
+                float pipX = barX + i * (pipSize + pipGap);
+                shapeRenderer.setColor(0.10f, 0.10f, 0.14f, 0.95f);
+                shapeRenderer.rect(pipX - 1f, pipsY - 1f, pipSize + 2f, pipSize + 2f);
+                if (i < lives) {
+                    shapeRenderer.setColor(1f, 0.82f, 0.22f, 1f);
+                } else {
+                    shapeRenderer.setColor(0.28f, 0.16f, 0.18f, 0.8f);
+                }
+                shapeRenderer.rect(pipX, pipsY, pipSize, pipSize);
+            }
+        }
     }
 
     @Override
@@ -467,16 +776,23 @@ public class Enemy extends Entity implements Poolable {
         this.y = -200f;
         this.hp = 0f;
         this.maxHp = 1f;
+        this.lives = 1;
+        this.maxLives = 1;
+        this.phase = 1;
         this.shootTimer = 0f;
         this.hitFlashTimer = 0f;
         this.dying = false;
+        this.secondPhaseTransitioning = false;
+        this.taunting = false;
         this.attackFiredThisAnim = false;
-        this.nextShotIsCircular = true;
+        this.burstShotsFired = 0;
+        this.nextShotIsCircular = false;
+        this.bossAttackIndex = 0;
         this.laserPhase = LaserPhase.IDLE;
         this.laserTimer = 0f;
         this.laserDealtDamage = false;
-        if (this.type2Animation != null) {
-            this.type2Animation.reset();
+        if (this.spriteAnimation != null) {
+            this.spriteAnimation.reset();
         }
         updateBounds();
     }

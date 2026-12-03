@@ -3,13 +3,13 @@ package com.ColorCaliber.frontend.state.round;
 import com.ColorCaliber.frontend.manager.GameManager;
 
 /**
- * Concrete state for Round 4 (Final Level: Ripple Drops).
+ * Concrete state for Round 4 (Level 4: Ripple Drops & Omnidroid Mini-Bosses).
  */
 public class RoundFourState extends AbstractRoundState {
 
     @Override
     public void onRoundCleared(RoundManager context) {
-        context.getGameManager().onVictory();
+        transitionToNextRound(context, new RoundFiveState());
     }
 
     @Override
@@ -29,12 +29,12 @@ public class RoundFourState extends AbstractRoundState {
 
     @Override
     public boolean shouldActivateWallShips() {
-        return true;
+        return false;
     }
 
     @Override
     public String getAdvanceNotification() {
-        return "LEVEL 4! RIPPLE DROPS & WALL INVADERS!";
+        return "LEVEL 4! RIPPLE DROPS!";
     }
 
     @Override

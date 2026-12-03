@@ -61,6 +61,8 @@ public class RoundManager {
                 return new RoundThreeState();
             case 4:
                 return new RoundFourState();
+            case 5:
+                return new RoundFiveState();
             case 1:
             default:
                 return new RoundOneState();

@@ -28,7 +28,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public static final float WORLD_HEIGHT = 720f;
     public static final float ARENA_WIDTH = 1200f;
     public static final float ARENA_HEIGHT = 800f;
-    public static final int MAX_ROUNDS = 4;
+    public static final int MAX_ROUNDS = 5;
     public static final int WEAPON_UPGRADE_THRESHOLD = 999;
     public static final int WEAPON_SHOP_UNLOCK_ROUND = 3;
     public static final int SHOTGUN_COST = 30;
@@ -144,6 +144,18 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         gridArena.updateWallsOnly(delta);
     }
 
+    public void updateDeathSequence(float delta) {
+        gridArena.updateDeathSequence(delta);
+        List<Enemy> activeEnemies = enemyPool.getActiveObjects();
+        for (int i = 0; i < activeEnemies.size(); i++) {
+            Enemy enemy = activeEnemies.get(i);
+            if (enemy.isActive()) {
+                enemy.updatePostPlayerDeath(delta);
+            }
+        }
+        enemyPool.cleanupInactive();
+    }
+
     public void updateGameplay(float delta) {
         elapsedTime += delta;
 
@@ -179,7 +191,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
                 if (!b.isActive() || b.isDying()) continue;
                 float dx = b.getCenterX() - a.getCenterX();
                 float dy = b.getCenterY() - a.getCenterY();
-                float minDist = 36f;
+                float minDist = Math.max(36f, (a.getWidth() + b.getWidth()) * 0.55f);
                 float distSq = dx * dx + dy * dy;
                 if (distSq > 0.0001f && distSq < minDist * minDist) {
                     float dist = (float) Math.sqrt(distSq);
@@ -335,7 +347,14 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             highScore = finalScore;
         }
 
+        bulletPool.freeAll();
+        List<Enemy> activeEnemies = enemyPool.getActiveObjects();
+        for (int i = 0; i < activeEnemies.size(); i++) {
+            activeEnemies.get(i).onPlayerDied();
+        }
+
         gridArena.getDotMatrixWalls().triggerPlayerDeath();
+        gridArena.triggerPlayerDeath(player.getCenterX(), player.getY() + 4f);
         stateManager.setState(new GameOverState(this));
     }
 

@@ -1,6 +1,6 @@
 package com.ColorCaliber.frontend;
 
-import com.ColorCaliber.frontend.animation.EnemyType2Animation;
+import com.ColorCaliber.frontend.animation.EnemySpriteAnimation;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
@@ -21,7 +21,7 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 
 public class Main extends ApplicationAdapter {
     private static final float MAX_DELTA = 0.05f;
-    private static final float CROSSHAIR_SIZE = 32f;
+    private static final float CROSSHAIR_SIZE = 18f;
 
     private static final float STAGE_CAMERA_ZOOM = 1.44f;
     private static final float STAGE_CAMERA_BASE_X = GameManager.WORLD_WIDTH * 0.5f;
@@ -68,7 +68,10 @@ public class Main extends ApplicationAdapter {
         font.getData().setScale(1.4f);
         glyphLayout = new GlyphLayout();
 
-        if (Gdx.files != null && Gdx.files.internal("crosshair.png").exists()) {
+        if (Gdx.files != null && Gdx.files.internal("crosshair_white.png").exists()) {
+            crosshairTexture = new Texture(Gdx.files.internal("crosshair_white.png"));
+            crosshairTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        } else if (Gdx.files != null && Gdx.files.internal("crosshair.png").exists()) {
             crosshairTexture = new Texture(Gdx.files.internal("crosshair.png"));
             crosshairTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         }
@@ -204,7 +207,7 @@ public class Main extends ApplicationAdapter {
         if (gameManager != null && gameManager.getPlayer() != null) {
             gameManager.getPlayer().dispose();
         }
-        EnemyType2Animation.disposeSharedResources();
+        EnemySpriteAnimation.disposeAllSharedResources();
         AudioManager.getInstance().dispose();
     }
 }

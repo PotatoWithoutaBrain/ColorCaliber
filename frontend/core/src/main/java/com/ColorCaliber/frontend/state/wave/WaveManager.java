@@ -21,7 +21,11 @@ public class WaveManager {
 
     public void startForRound(int roundNumber) {
         this.roundNumber = roundNumber;
-        setState(new WaveOneState());
+        if (roundNumber >= 5) {
+            setState(new BossWaveState());
+        } else {
+            setState(new WaveOneState());
+        }
     }
 
     public void setState(WaveState newState) {

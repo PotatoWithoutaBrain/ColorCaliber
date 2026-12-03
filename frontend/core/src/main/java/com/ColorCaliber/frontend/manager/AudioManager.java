@@ -123,8 +123,10 @@ public class AudioManager implements Disposable {
         String fallbackPath = "BGM_Level_" + clampedLevel + ".mp3";
         if (Gdx.files != null && Gdx.files.internal(internalPath).exists()) {
             playMusic(internalPath, true);
-        } else {
+        } else if (Gdx.files != null && Gdx.files.internal(fallbackPath).exists()) {
             playMusic(fallbackPath, true);
+        } else {
+            playMusic("music/BGM_Level_4.mp3", true);
         }
     }
 
