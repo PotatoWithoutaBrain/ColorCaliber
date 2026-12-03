@@ -140,3 +140,36 @@ Lock in
   * Clamped the player to the isometric stage immediately after `player.update(delta)` in `GameManager` to prevent 1-frame edge snapping.
   * Reordered `Main.render()` (`frontend/core/src/main/java/com/ColorCaliber/frontend/Main.java`) so `updateCameraParallax(delta)` runs after `update(delta)` with frame-rate-independent exponential smoothing.
   * Set `configuration.setForegroundFPS(0)` alongside `useVsync(true)` in `Lwjgl3Launcher` (`frontend/lwjgl3/src/main/java/com/ColorCaliber/frontend/lwjgl3/Lwjgl3Launcher.java`) to eliminate VSync vs. software FPS cap micro-stutter.
+
+
+## [03-12-2026] - Jovan- adding Enemy & Boss Sprites, Omnidroid Mini-Boss, Level 5 Boss placeholder & Death Sequence
+
+### Added
+
+* **Multi-Animation Enemy Sprite System** (`frontend/core/src/main/java/com/ColorCaliber/frontend/animation/EnemySpriteAnimation.java`):
+  * Added `EnemySpriteAnimation` with `AnimState` (`RUNNING`, `SHOOTING`, `DEATH`, `TAUNTING`, `SECOND_PHASE`), 8-way `Direction`, and `SpriteProfile` (`ZIPLOCK`, `XTAL`, `ENEMY_3`, `OMNIDROID`, `TUNG_TUNG_SAHUR`), using shared GPU resource caching and adaptive texture filtering (`Linear` for `>= 2048px`, `Nearest` below).
+* **Sprite Assets** (`frontend/assets/`):
+  * Added `enemy_1_ziplock.png`, `enemy_2_xtal.png`, `enemy_4_omnidroid.png`, `boss_tung_tung_sahur.png`, and wired `enemy_3_sprite.png` and `crosshair_white.png`.
+* **Level 5 Boss Round & Wave** (`RoundFiveState.java`, `BossWaveState.java`):
+  * Added `RoundFiveState` (140 BPM, wall invaders enabled) and `BossWaveState` spawning `EnemyType.BOSS` (Tung Tung Sahur placeholder) as the final level before victory.
+* **Omnidroid Mini-Boss** (`frontend/core/src/main/java/com/ColorCaliber/frontend/entity/Enemy.java`):
+  * Added `EnemyType.OMNIDROID` (`128×128` 4× hitbox, `OMNIDROID_SPRITE_SIZE = 196f`) with 2 lives (`lives`, `maxLives`, life pips above the HP bar) and `SECOND_PHASE` recovery animation boosting Phase 2 speed and attack rate.
+
+### Changed
+
+* **Enemy Sprites, Sizing & Taunts** (`Enemy.java`):
+  * Wired `SHOOTER` (Ziplock, `BASE_SPRITE_SIZE = 82f`), `ENEMY_TYPE_2` (Xtal, alternating 3-volley burst & 12-bullet ring), `ENEMY_TYPE_3` (`64×64` 2× hitbox, `ENEMY_3_SPRITE_SIZE = 90f` synced with laser aiming/firing), and `BOSS` (`96×96` hitbox, 3 bullet-hell patterns via `fireBossPattern(...)`).
+  * Added `onPlayerDied()` and `updatePostPlayerDeath(float delta)` so surviving enemies play their taunt/celebration animations on player death.
+* **Level & Wave Progression** (`WaveThreeState.java`, `WaveManager.java`, `RoundFourState.java`, `RoundManager.java`, `GameManager.java`, `PlayingState.java`):
+  * Updated `WaveThreeState` to spawn only 2 `OMNIDROID` mini-bosses in Level 4's final wave; `WaveManager` starts `BossWaveState` on Level 5.
+  * Moved wall invaders from `RoundFourState` to `RoundFiveState`, increased `GameManager.MAX_ROUNDS` to `5`, added `F7` Level 5 debug jump in `PlayingState`, and added `BGM_Level_4.mp3` fallback in `AudioManager`.
+* **Delayed Game Over & Death Color Grid** (`GameOverState.java`, `ColourGridArena.java`, `GameManager.java`):
+  * Added `triggerPlayerDeath(...)` and `updateDeathSequence(float delta)` in `ColourGridArena` to ripple a `LIGHT_PINK` / `PINK` / `RED` wave across the floor grid on death.
+  * Updated `GameOverState` (`GAME_OVER_CARD_DELAY = 2.8f`) to keep the map, changing color grid, fading player, and taunting enemies visible before fading in the Game Over card.
+* **White Crosshair** (`Main.java`, `WalkingAnimationTest.java`):
+  * Switched crosshair texture to `crosshair_white.png` and reduced `CROSSHAIR_SIZE` from `32f` to `18f`.
+
+### Fixed
+
+* **Large-Enemy Separation (`GameManager.java`, `ColourGridArena.java`, `Enemy.java`, `Main.java`):
+  * Scaled enemy separation (`minDist`) and `clampToIsometricStage(...)` margins by enemy width for 2× and 4× enemies, kept `ENEMY_TYPE_3` laser beams rendering alongside sprites, and disposed all shared sprite textures via `EnemySpriteAnimation.disposeAllSharedResources()`.

@@ -40,7 +40,7 @@ public class Enemy extends Entity implements Poolable {
 
     private static final int CIRCLE_BULLET_COUNT = 12;
     private static final float BASE_SPRITE_SIZE = 82f;
-    private static final float ENEMY_3_SPRITE_SIZE = 136f;
+    private static final float ENEMY_3_SPRITE_SIZE = 90f;
     private static final float OMNIDROID_SPRITE_SIZE = 196f;
     private static final float BOSS_SPRITE_SIZE = 172f;
 
