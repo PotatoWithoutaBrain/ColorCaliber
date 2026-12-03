@@ -31,9 +31,11 @@ public class ColourGridArena implements BeatListener {
     private static final float LEVEL2_SPIRAL_TWIST = 0.26f;
     private static final float[] LEVEL2_ARM_HALF_WIDTHS = new float[] { 1.45f, 1.05f, 0.72f, 0.50f, 0.45f };
 
-    // Level 3: Circle into rings (20 frames)
-    private static final int LEVEL3_TOTAL_FRAMES = 20;
-    private static final int LEVEL3_RING_INTERVAL = 4;
+    // Level 3: Circle into rings (32 frames, 4 rings spawning on 0, 8, 16, 24)
+    static final int LEVEL3_TOTAL_FRAMES = 32;
+    static final int LEVEL3_RING_INTERVAL = 8;
+    static final float LEVEL3_RING_BASE_RADIUS = 0.115f;
+    static final float LEVEL3_RING_RADIUS_STEP = 0.112f;
 
     // Level 4: Ripple drops (24 frames, 4 stones)
     private static final int LEVEL4_TOTAL_FRAMES = 24;
