@@ -5,6 +5,28 @@ Please track your progress here so that your contributions are clear
 Add an entry when you changed something ya, don't forget the date
 Lock in
 
+## \[04-12-2026\] - Sheva - Frontend Online Integration & Synthwave Backend Dashboard
+
+### Added
+
+* Added `BackendService` (`frontend/core/src/main/java/com/ColorCaliber/frontend/service/BackendService.java`) using LibGDX async HTTP (`Gdx.net`) and JSON parsing for player login/registration, score submission, weapon code mapping (`SIMPLE`, `SHOTGUN`, `SMG`), and live leaderboard fetching with offline fallback.
+* Added `MenuState` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/MenuState.java`) featuring a ColorCaliber Synthwave title/login screen and live online leaderboard (`[TAB]` Fastest Clear / High Score, `[ENTER]` Play).
+* Added `OnlineResultState` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/OnlineResultState.java`) wrapping `VictoryState` and `GameOverState` to automatically submit run scores and render the live Top 5 leaderboard (`[R]` Play Again, `[M]` Main Menu).
+* Added `OnlineMain` (`frontend/core/src/main/java/com/ColorCaliber/frontend/OnlineMain.java`) and `OnlineLauncher` (`frontend/lwjgl3/src/main/java/com/ColorCaliber/frontend/lwjgl3/OnlineLauncher.java`) to run the online-integrated game without modifying existing frontend classes.
+* Added minimalist Synthwave backend web dashboard at `backend/src/main/resources/static/dashboard.html` (accessible at `/dashboard.html`) displaying live API status, leaderboard, armory weapon stats, and quick test run submission.
+
+### Changed
+
+* -
+
+### Fixed
+
+* -
+
+### Removed
+
+* -
+
 ## \[02-12-2026\] - Sheva - Backend DTOs, Services & REST API Controllers
 
 ### Added
