@@ -24,15 +24,19 @@ public class GameOverState implements GameState {
 
     private final GameManager gameManager;
     private float stateTimer;
+    private boolean runEndHudShown;
 
     public GameOverState(GameManager gameManager) {
         this.gameManager = gameManager;
         this.stateTimer = 0f;
+        this.runEndHudShown = false;
     }
 
     @Override
     public void enter() {
         this.stateTimer = 0f;
+        this.runEndHudShown = false;
+        gameManager.getHudListener().onLivesChanged(0, Player.MAX_LIVES);
         AudioManager.getInstance().stopMusic();
         AudioManager.getInstance().playPlayerDeathSound();
     }
@@ -48,6 +52,23 @@ public class GameOverState implements GameState {
     public void update(float delta) {
         stateTimer += delta;
         gameManager.updateDeathSequence(delta);
+
+        if (stateTimer >= GAME_OVER_CARD_DELAY) {
+            float alpha = getCardAlpha();
+            if (!runEndHudShown) {
+                runEndHudShown = true;
+                gameManager.getHudFacade().showRunEnd(
+                    false,
+                    gameManager.getFinalScore(),
+                    gameManager.getHighScore(),
+                    gameManager.getGlobalDiamonds(),
+                    gameManager.getElapsedTime(),
+                    alpha
+                );
+            } else {
+                gameManager.getHudFacade().updateRunEndAlpha(alpha);
+            }
+        }
     }
 
     @Override
@@ -129,10 +150,10 @@ public class GameOverState implements GameState {
         shapeRenderer.setColor(0.08f, 0.01f, 0.03f, 0.42f * alpha);
         shapeRenderer.rect(0f, 0f, GameManager.WORLD_WIDTH, GameManager.WORLD_HEIGHT);
 
-        float cardW = 540f;
-        float cardH = 220f;
+        float cardW = 580f;
+        float cardH = 240f;
         float cardX = (GameManager.WORLD_WIDTH - cardW) * 0.5f;
-        float cardY = GameManager.WORLD_HEIGHT * 0.34f;
+        float cardY = GameManager.WORLD_HEIGHT * 0.33f;
         shapeRenderer.setColor(0.06f, 0.02f, 0.08f, 0.80f * alpha);
         shapeRenderer.rect(cardX, cardY, cardW, cardH);
         shapeRenderer.setColor(1f, 0.16f, 0.28f, 0.85f * alpha);
@@ -144,34 +165,7 @@ public class GameOverState implements GameState {
 
     @Override
     public void renderUiSprites(SpriteBatch spriteBatch, BitmapFont font, GlyphLayout glyphLayout) {
-        float alpha = getCardAlpha();
-        if (alpha <= 0.001f) {
-            return;
-        }
-
-        font.getData().setScale(2.6f);
-        font.setColor(1f, 0.25f, 0.28f, alpha);
-        String title = "GAME OVER";
-        glyphLayout.setText(font, title);
-        font.draw(spriteBatch, title,
-            (GameManager.WORLD_WIDTH - glyphLayout.width) * 0.5f,
-            GameManager.WORLD_HEIGHT * 0.57f);
-
-        font.getData().setScale(1.2f);
-        font.setColor(Color.LIGHT_GRAY.r, Color.LIGHT_GRAY.g, Color.LIGHT_GRAY.b, alpha);
-        String scoreText = "Final Score: " + gameManager.getFinalScore() + " | High Score: " + gameManager.getHighScore();
-        glyphLayout.setText(font, scoreText);
-        font.draw(spriteBatch, scoreText,
-            (GameManager.WORLD_WIDTH - glyphLayout.width) * 0.5f,
-            GameManager.WORLD_HEIGHT * 0.48f);
-
-        font.getData().setScale(1.4f);
-        font.setColor(1f, 1f, 1f, alpha);
-        String prompt = "Press R to Restart";
-        glyphLayout.setText(font, prompt);
-        font.draw(spriteBatch, prompt,
-            (GameManager.WORLD_WIDTH - glyphLayout.width) * 0.5f,
-            GameManager.WORLD_HEIGHT * 0.40f);
+        gameManager.getHudFacade().render(spriteBatch);
     }
 
     @Override

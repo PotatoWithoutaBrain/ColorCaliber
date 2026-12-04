@@ -1,6 +1,8 @@
 package com.ColorCaliber.frontend.entity;
 
 import com.ColorCaliber.frontend.animation.DirectionalAnimation;
+import com.ColorCaliber.frontend.hud.HudEventListener;
+import com.ColorCaliber.frontend.manager.AssetManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.weapon.ShotgunWeapon;
 import com.ColorCaliber.frontend.weapon.SimpleWeapon;
@@ -78,10 +80,16 @@ public class Player extends Entity implements Disposable {
     private Weapon weapon;
     private boolean weaponUpgraded;
 
+    private HudEventListener hudListener;
+    private int lastNotifiedLives = MAX_LIVES;
+    private float lastNotifiedDodgeCharge = 1f;
+
     private final float arenaWidth;
     private final float arenaHeight;
 
     private DirectionalAnimation directionalAnimation;
+
+    public static final int MAX_LIVES = 8;
 
     public Player(float startX, float startY, float arenaWidth, float arenaHeight) {
         super(startX, startY, DEFAULT_SIZE, DEFAULT_SIZE, new Color(0.2f, 0.9f, 0.35f, 1f));
@@ -141,6 +149,78 @@ public class Player extends Entity implements Disposable {
             directionalAnimation.setMoving(false);
             directionalAnimation.setWalkStateTime(0f);
             directionalAnimation.setIdleStateTime(0f);
+        }
+
+        this.lastNotifiedLives = getLives();
+        this.lastNotifiedDodgeCharge = getDodgeChargeRatio();
+        notifyAllHudStats();
+    }
+
+    public void setHudListener(HudEventListener hudListener) {
+        this.hudListener = hudListener;
+        notifyAllHudStats();
+    }
+
+    public void notifyAllHudStats() {
+        if (hudListener == null) {
+            return;
+        }
+        this.lastNotifiedLives = getLives();
+        this.lastNotifiedDodgeCharge = getDodgeChargeRatio();
+        hudListener.onLivesChanged(lastNotifiedLives, MAX_LIVES);
+        hudListener.onDodgeChargeChanged(lastNotifiedDodgeCharge);
+        hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+    }
+
+    public int getLives() {
+        if (hp <= 0f || maxHp <= 0f) {
+            return 0;
+        }
+        return MathUtils.clamp((int) Math.ceil((hp / maxHp) * MAX_LIVES), 0, MAX_LIVES);
+    }
+
+    public float getDodgeChargeRatio() {
+        if (isDodgeRolling) {
+            return 1f - getRollProgress();
+        }
+        if (rollCooldownTimer > 0f) {
+            return MathUtils.clamp(1f - (rollCooldownTimer / ROLL_COOLDOWN), 0f, 1f);
+        }
+        return 1f;
+    }
+
+    public String getWeaponDisplayName() {
+        return weapon != null ? weapon.getName() : "Straight Blaster";
+    }
+
+    public String getCaliberColorKey() {
+        if (weapon instanceof ShotgunWeapon) {
+            return AssetManager.CALIBER_RED;
+        }
+        if (weapon instanceof SmgWeapon) {
+            return AssetManager.CALIBER_GREEN;
+        }
+        return AssetManager.CALIBER_CYAN;
+    }
+
+    private void notifyLivesIfChanged() {
+        int currentLives = getLives();
+        if (currentLives != lastNotifiedLives) {
+            lastNotifiedLives = currentLives;
+            if (hudListener != null) {
+                hudListener.onLivesChanged(currentLives, MAX_LIVES);
+            }
+        }
+    }
+
+    private void notifyDodgeChargeIfChanged() {
+        float charge = getDodgeChargeRatio();
+        boolean reachedFull = (lastNotifiedDodgeCharge < 1f && charge >= 1f);
+        if (reachedFull || Math.abs(charge - lastNotifiedDodgeCharge) >= 0.01f) {
+            lastNotifiedDodgeCharge = charge;
+            if (hudListener != null) {
+                hudListener.onDodgeChargeChanged(charge);
+            }
         }
     }
 
@@ -337,6 +417,7 @@ public class Player extends Entity implements Disposable {
         }
 
         weapon.update(delta);
+        notifyDodgeChargeIfChanged();
     }
 
     public void handleShooting(BulletPool bulletPool) {
@@ -356,6 +437,7 @@ public class Player extends Entity implements Disposable {
         if (hp <= 0f) {
             hp = 0f;
         }
+        notifyLivesIfChanged();
     }
 
     public void applyRedGridDamage(float damagePerTick) {
@@ -369,21 +451,31 @@ public class Player extends Entity implements Disposable {
     public void heal(float amount) {
         if (amount <= 0f) return;
         hp = Math.min(maxHp, hp + amount);
+        notifyLivesIfChanged();
     }
 
     public void chooseShotgun() {
         this.weapon = new ShotgunWeapon();
         this.weaponUpgraded = true;
+        if (hudListener != null) {
+            hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+        }
     }
 
     public void chooseSmg() {
         this.weapon = new SmgWeapon();
         this.weaponUpgraded = true;
+        if (hudListener != null) {
+            hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+        }
     }
 
     public void upgradeCurrentWeaponLevel() {
         if (this.weapon != null) {
             this.weapon.upgradeLevel();
+            if (hudListener != null) {
+                hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+            }
         }
     }
 

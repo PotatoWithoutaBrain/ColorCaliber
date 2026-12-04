@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend;
 
 import com.ColorCaliber.frontend.animation.EnemySpriteAnimation;
 import com.ColorCaliber.frontend.entity.Player;
+import com.ColorCaliber.frontend.manager.AssetManager;
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
 import com.badlogic.gdx.ApplicationAdapter;
@@ -208,6 +209,7 @@ public class Main extends ApplicationAdapter {
             gameManager.getPlayer().dispose();
         }
         EnemySpriteAnimation.disposeAllSharedResources();
+        AssetManager.getInstance().dispose();
         AudioManager.getInstance().dispose();
     }
 }

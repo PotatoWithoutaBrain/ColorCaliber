@@ -173,3 +173,27 @@ Lock in
 
 * **Large-Enemy Separation (`GameManager.java`, `ColourGridArena.java`, `Enemy.java`, `Main.java`):
   * Scaled enemy separation (`minDist`) and `clampToIsometricStage(...)` margins by enemy width for 2× and 4× enemies, kept `ENEMY_TYPE_3` laser beams rendering alongside sprites, and disposed all shared sprite textures via `EnemySpriteAnimation.disposeAllSharedResources()`.
+
+## [04-12-2026] - Jovan- Add HUD & Level 1/2/4 Grid Pattern Refinements
+
+### Added
+
+* **UI AssetManager & FreeType Font** (`AssetManager.java`, `core/build.gradle`, `lwjgl3/build.gradle`):
+  * Added Singleton/Flyweight `AssetManager` slicing `All.png` (hearts, blue diamond) and `06.png` (5-state slanted dodge bars by caliber color) with `Nearest` filtering, plus `gdx-freetype` loading `PixeloidSans-Bold.otf` with drop shadows.
+* **Modular HUD System** (`frontend/core/src/main/java/com/ColorCaliber/frontend/hud/`):
+  * Implemented Observer (`HudEventListener`), Composite (`HudWidget`, `HudGroup`), State (`CombatHudState`, `BannerTransitionState`, `RunEndHudState`), and Facade (`HudFacade`).
+  * Added `HeartVitalityWidget` (4 hearts / 8 half-heart lives with damage flash & shake), `DodgeCooldownWidget` (5-frame slanted bar with caliber colors and ready flash), `DiamondCounterWidget`, `ScoreAndWeaponWidget`, and `WaveHeaderWidget`.
+
+### Changed
+
+* **HUD Gameplay Wiring** (`Player.java`, `GameManager.java`, `PlayingState.java`, `GameOverState.java`, `VictoryState.java`, `Main.java`):
+  * Wired `Player` (`MAX_LIVES = 8`, `getDodgeChargeRatio()`, `getCaliberColorKey()`), diamond pickups, score, and wave transitions to `HudFacade`, and removed raw `ShapeRenderer` HUD bars from `PlayingState`.
+* **Level 1, 2 & 4 Arena/Wall Patterns** (`ColourGridArena.java`, `DotMatrixWalls.java`):
+  * **Level 1**: Added pink `!` wall warning signs / red X impact columns (`updateLevel1WarningSigns()`) and white outlines around the 4 corner safe pads.
+  * **Level 2**: Changed the center spiral safe zone from 2×2 `TEAL_HUB` to a 3×3 `GREEN` grid (`isSpiralArmCell(...)` exclusion `dist < 1.6f`).
+  * **Level 4**: Switched to a predictable 40-frame clockwise ripple cycle (Center → Top → Right → Bottom → Left every 8 frames), 4 single-tile green lily pads, and early pink floor/wall telegraphs (`updateLevel4DropColumns()`).
+
+### Fixed
+
+* **HUD Allocation, Overlapping UI & Resource Cleanup** (`PlayingState.java`, `AssetManager.java`, `Main.java`):
+  * Removed overlapping placeholder `ShapeRenderer` HP/dash bars, reused pre-allocated `GlyphLayout`s across all HUD widgets/states to prevent per-frame GC allocations, and disposed all HUD textures/fonts in `Main.dispose()` via `AssetManager.dispose()`.

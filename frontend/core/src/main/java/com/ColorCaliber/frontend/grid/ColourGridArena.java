@@ -37,14 +37,22 @@ public class ColourGridArena implements BeatListener {
     static final float LEVEL3_RING_BASE_RADIUS = 0.115f;
     static final float LEVEL3_RING_RADIUS_STEP = 0.112f;
 
-    // Level 4: Ripple drops (24 frames, 4 stones)
-    private static final int LEVEL4_TOTAL_FRAMES = 24;
-    private static final int[] LEVEL4_STONE_FRAMES = new int[] { 0, 6, 12, 18 };
+    // Level 4: Predictable clockwise ripple drops (40 frames, 5 drops every 8 frames)
+    private static final int LEVEL4_TOTAL_FRAMES = 40;
+    private static final int[] LEVEL4_STONE_FRAMES = new int[] { 0, 8, 16, 24, 32 };
     private static final int[][] LEVEL4_STONE_POSITIONS = new int[][] {
-        { 5, 5 },
+        { 9, 9 },    // 1. Center
+        { 18, 18 },  // 2. Top corner
+        { 18, 0 },   // 3. Right corner
+        { 0, 0 },    // 4. Bottom corner
+        { 0, 18 }    // 5. Left corner
+    };
+    private static final int[] LEVEL4_MAX_DISTS = new int[] { 9, 18, 18, 18, 18 };
+    private static final int[][] LEVEL4_LILY_PADS = new int[][] {
         { 13, 13 },
-        { 5, 13 },
-        { 13, 5 }
+        { 13, 5 },
+        { 5, 5 },
+        { 5, 13 }
     };
 
     private final int cols;
@@ -172,8 +180,13 @@ public class ColourGridArena implements BeatListener {
         }
 
         if (this.currentRound == 2) {
-            // Teal 2x2 hub in the center, always safe
-            setRegion(cols / 2 - 1, rows / 2 - 1, 2, 2, GridType.TEAL_HUB);
+            // 3x3 Green safe zone in the exact middle of the spiral
+            setRegion(cols / 2 - 1, rows / 2 - 1, 3, 3, GridType.GREEN);
+        } else if (this.currentRound == 4) {
+            // 4 single-tile green lily pads in a symmetric diamond
+            for (int[] pad : LEVEL4_LILY_PADS) {
+                setRegion(pad[0], pad[1], 1, 1, GridType.GREEN);
+            }
         } else {
             setRegion(1, 1, 2, 2, GridType.GREEN);
             setRegion(cols - 3, 1, 2, 2, GridType.GREEN);
@@ -262,10 +275,14 @@ public class ColourGridArena implements BeatListener {
         int playerRow = (feetCell != null) ? feetCell.getRow() : -1;
 
         patternFrameElapsed += delta;
+        dotMatrixWalls.setLevel1Active(currentRound == 1);
+        dotMatrixWalls.setLevel1Frame(currentPatternFrame);
         dotMatrixWalls.setRippleActive(currentRound == 3);
         if (currentRound == 3) {
             dotMatrixWalls.setRipplePhase(computeContinuousPatternFrame());
         }
+        dotMatrixWalls.setLevel4Active(currentRound == 4);
+        dotMatrixWalls.setLevel4Frame(currentPatternFrame);
         dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
 
         for (int c = 0; c < cols; c++) {
@@ -561,13 +578,13 @@ public class ColourGridArena implements BeatListener {
     }
 
     private boolean isSpiralArmCell(int c, int r, int frame, float armHalfWidth) {
-        // Center of the 2x2 teal hub at (cols/2 - 1 .. cols/2, rows/2 - 1 .. rows/2)
-        float hubCenterC = (cols / 2) - 0.5f;
-        float hubCenterR = (rows / 2) - 0.5f;
+        // Center of the 3x3 green safe zone at (cols/2 - 1 .. cols/2 + 1, rows/2 - 1 .. rows/2 + 1)
+        float hubCenterC = (cols - 1) * 0.5f;
+        float hubCenterR = (rows - 1) * 0.5f;
         float dc = c - hubCenterC;
         float dr = r - hubCenterR;
         float dist = (float) Math.sqrt(dc * dc + dr * dr);
-        if (dist < 1.1f) {
+        if (dist < 1.6f) {
             return false;
         }
 
@@ -634,14 +651,11 @@ public class ColourGridArena implements BeatListener {
     }
 
     /**
-     * Level 4: Ripple drops (24 frames, 120 BPM, 4 frames/beat).
-     * Four stones land at staggered frames and each sends out an isometric
-     * diamond-shaped ring growing 1 cell per frame. A pink flicker marks each
-     * landing spot one frame before impact.
+     * Level 4: Predictable clockwise ripple drops (40 frames, 5 drops every 8 frames):
+     * Center -> Top -> Right -> Bottom -> Left.
+     * Next drop is marked early (6..3 frames ahead: light pink, 2..1 frames ahead: pink).
      */
     private GridType evaluateLevel4RippleDrops(int c, int r, int frame) {
-        boolean isPink = false;
-
         for (int i = 0; i < LEVEL4_STONE_FRAMES.length; i++) {
             int landingFrame = LEVEL4_STONE_FRAMES[i];
             int sx = LEVEL4_STONE_POSITIONS[i][0];
@@ -649,15 +663,34 @@ public class ColourGridArena implements BeatListener {
             int dist = Math.max(Math.abs(c - sx), Math.abs(r - sy));
             int age = (frame - landingFrame + LEVEL4_TOTAL_FRAMES) % LEVEL4_TOTAL_FRAMES;
 
-            if (age <= 14 && dist == age) {
-                return GridType.RED;
-            }
-            if (age == LEVEL4_TOTAL_FRAMES - 1 && dist <= 1) {
-                isPink = true;
+            if (age == 0) {
+                if (dist <= (i == 0 ? 0 : 1)) {
+                    return GridType.RED;
+                }
+            } else if (age <= 12) {
+                int targetDist = Math.round(age * 1.5f);
+                if (targetDist <= LEVEL4_MAX_DISTS[i] && dist == targetDist) {
+                    return GridType.RED;
+                }
             }
         }
 
-        return isPink ? GridType.PINK : null;
+        for (int i = 0; i < LEVEL4_STONE_FRAMES.length; i++) {
+            int landingFrame = LEVEL4_STONE_FRAMES[i];
+            int sx = LEVEL4_STONE_POSITIONS[i][0];
+            int sy = LEVEL4_STONE_POSITIONS[i][1];
+            if (c == sx && r == sy) {
+                int framesUntilDrop = (landingFrame - frame + LEVEL4_TOTAL_FRAMES) % LEVEL4_TOTAL_FRAMES;
+                if (framesUntilDrop == 1 || framesUntilDrop == 2) {
+                    return GridType.PINK;
+                }
+                if (framesUntilDrop >= 3 && framesUntilDrop <= 6) {
+                    return GridType.LIGHT_PINK;
+                }
+            }
+        }
+
+        return null;
     }
 
     public void clampToIsometricStage(Entity entity) {
@@ -748,6 +781,13 @@ public class ColourGridArena implements BeatListener {
             }
         }
 
+        if (currentRound == 1) {
+            renderCornerPadWhiteOutline(shapeRenderer, 1, 1);
+            renderCornerPadWhiteOutline(shapeRenderer, cols - 3, 1);
+            renderCornerPadWhiteOutline(shapeRenderer, 1, rows - 3);
+            renderCornerPadWhiteOutline(shapeRenderer, cols - 3, rows - 3);
+        }
+
         for (int i = 0; i < fallingRedAttacks.size(); i++) {
             FallingRedAttack attack = fallingRedAttacks.get(i);
             int headIdx = (int) Math.floor(attack.headPos);
@@ -773,6 +813,26 @@ public class ColourGridArena implements BeatListener {
             shapeRenderer.triangle(cx, cy + coreH, cx - coreW, cy, cx + coreW, cy);
             shapeRenderer.triangle(cx, cy - coreH, cx - coreW, cy, cx + coreW, cy);
         }
+    }
+
+    private void renderCornerPadWhiteOutline(ShapeRenderer sr, int startCol, int startRow) {
+        if (startCol < 0 || startCol + 1 >= cols || startRow < 0 || startRow + 1 >= rows) {
+            return;
+        }
+        float bottomX = cells[startCol][startRow].getIsoX();
+        float bottomY = cells[startCol][startRow].getIsoY() - halfH;
+        float rightX = cells[startCol + 1][startRow].getIsoX() + halfW;
+        float rightY = cells[startCol + 1][startRow].getIsoY();
+        float topX = cells[startCol + 1][startRow + 1].getIsoX();
+        float topY = cells[startCol + 1][startRow + 1].getIsoY() + halfH;
+        float leftX = cells[startCol][startRow + 1].getIsoX() - halfW;
+        float leftY = cells[startCol][startRow + 1].getIsoY();
+
+        sr.setColor(1f, 1f, 1f, 0.95f);
+        sr.rectLine(bottomX, bottomY, rightX, rightY, 2.0f);
+        sr.rectLine(rightX, rightY, topX, topY, 2.0f);
+        sr.rectLine(topX, topY, leftX, leftY, 2.0f);
+        sr.rectLine(leftX, leftY, bottomX, bottomY, 2.0f);
     }
 
     public DotMatrixWalls getDotMatrixWalls() {

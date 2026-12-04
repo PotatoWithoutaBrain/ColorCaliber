@@ -36,6 +36,7 @@ public class WaveManager {
         if (currentState != null) {
             currentState.enter(this);
         }
+        gameManager.notifyWaveChanged();
     }
 
     public void update(float delta) {

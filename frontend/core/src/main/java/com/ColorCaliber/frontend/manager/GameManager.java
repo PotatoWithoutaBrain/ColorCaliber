@@ -4,6 +4,8 @@ import com.ColorCaliber.frontend.entity.Bullet;
 import com.ColorCaliber.frontend.entity.Enemy;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.grid.ColourGridArena;
+import com.ColorCaliber.frontend.hud.HudEventListener;
+import com.ColorCaliber.frontend.hud.HudFacade;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.pool.EnemyPool;
 import com.ColorCaliber.frontend.state.GameOverState;
@@ -11,7 +13,10 @@ import com.ColorCaliber.frontend.state.GameStateManager;
 import com.ColorCaliber.frontend.state.PlayingState;
 import com.ColorCaliber.frontend.state.VictoryState;
 import com.ColorCaliber.frontend.state.round.RoundManager;
+import com.ColorCaliber.frontend.state.wave.BossWaveState;
+import com.ColorCaliber.frontend.state.wave.WaveClearedState;
 import com.ColorCaliber.frontend.state.wave.WaveManager;
+import com.ColorCaliber.frontend.state.wave.WaveState;
 import com.ColorCaliber.frontend.visual.SynthwaveBackground;
 
 import java.util.List;
@@ -48,6 +53,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private final SynthwaveBackground synthwaveBackground;
     private final BulletPool bulletPool;
     private final EnemyPool enemyPool;
+    private final HudFacade hudFacade;
+    private final HudEventListener hudListener;
 
     private int blueGridPoints;
     private int diamondsCollected;
@@ -74,7 +81,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.beatTracker = new BeatTracker(LEVEL_1_BPM, BEAT_SUBDIVISIONS, 0f);
         this.beatTracker.addListener(this.gridArena);
         this.synthwaveBackground = new SynthwaveBackground();
+        this.hudFacade = new HudFacade();
+        this.hudListener = this.hudFacade;
         this.player = new Player(ARENA_WIDTH * 0.5f - 16f, 220f, ARENA_WIDTH, ARENA_HEIGHT);
+        this.player.setHudListener(this.hudListener);
         this.bestCompletionTime = -1f;
         this.highScore = 0;
 
@@ -103,11 +113,18 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         bulletPool.freeAll();
         enemyPool.freeAll();
+        hudFacade.resetForCombat();
         player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
         gridArena.getDotMatrixWalls().reset();
 
         roundManager.startFirstRound();
         stateManager.setState(new PlayingState(this));
+
+        hudListener.onDiamondsChanged(globalDiamonds);
+        hudListener.onScoreChanged(score);
+        notifyWaveChanged();
+        refreshShopPrompt();
+        hudListener.onTriggerBanner("LEVEL 1", "WAVE 1 / 3");
     }
 
     public void resetRoundProgress() {
@@ -122,10 +139,15 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public void jumpToLevel(int targetRound) {
         if (getGameState() != GameState.PLAYING) {
             this.gameState = GameState.PLAYING;
+            hudFacade.resetForCombat();
             player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
             stateManager.setState(new PlayingState(this));
         }
         roundManager.jumpToRound(targetRound);
+        hudListener.onDiamondsChanged(globalDiamonds);
+        hudListener.onScoreChanged(score);
+        notifyWaveChanged();
+        refreshShopPrompt();
     }
 
     public void update(float delta) {
@@ -138,6 +160,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         synthwaveBackground.update(delta);
         stateManager.update(delta);
+        hudFacade.update(delta);
     }
 
     public void updateVisualEffects(float delta) {
@@ -284,6 +307,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.score += 100;
         AudioManager.getInstance().playUpgradeSound();
 
+        hudListener.onDiamondsChanged(globalDiamonds);
+        hudListener.onScoreChanged(score);
+        refreshShopPrompt();
+
         if (canBuyWeapon()) {
             showNotification("+100! Diamonds: " + globalDiamonds + " — Press [1] Shotgun (30) or [2] SMG (30)!", 2.5f);
         } else {
@@ -310,6 +337,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             globalDiamonds -= SHOTGUN_COST;
             player.chooseShotgun();
             weaponChoiceAvailable = false;
+            hudListener.onDiamondsChanged(globalDiamonds);
+            refreshShopPrompt();
             AudioManager.getInstance().playUpgradeSound();
             showNotification("Bought SHOTGUN (-" + SHOTGUN_COST + " Diamonds)!", 3.0f);
         } else if (option == 2) {
@@ -320,6 +349,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             globalDiamonds -= SMG_COST;
             player.chooseSmg();
             weaponChoiceAvailable = false;
+            hudListener.onDiamondsChanged(globalDiamonds);
+            refreshShopPrompt();
             AudioManager.getInstance().playUpgradeSound();
             showNotification("Bought RAPID SMG (-" + SMG_COST + " Diamonds)!", 3.0f);
         }
@@ -361,6 +392,64 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public void showNotification(String message, float duration) {
         this.statusNotification = message;
         this.notificationTimer = duration;
+        if (hudListener != null && message != null && !message.startsWith("+100!") && !message.startsWith("+1 Blue")) {
+            int splitIdx = message.indexOf('!');
+            if (splitIdx > 0 && splitIdx < message.length() - 2) {
+                String title = message.substring(0, splitIdx + 1).trim();
+                String subtitle = message.substring(splitIdx + 1).trim();
+                hudListener.onTriggerBanner(title, subtitle);
+            } else {
+                hudListener.onTriggerBanner(message, null);
+            }
+        }
+    }
+
+    public void notifyWaveChanged() {
+        if (hudListener == null) {
+            return;
+        }
+        int level = getCurrentRound();
+        int maxLevel = MAX_ROUNDS;
+        WaveState currentWave = roundManager.getWaveManager().getCurrentState();
+        int wave = Math.max(1, roundManager.getWaveManager().getWaveNumber());
+        int maxWave = (level >= 5) ? 1 : 3;
+
+        hudListener.onWaveInfoChanged(level, maxLevel, wave, maxWave);
+        if (currentWave instanceof BossWaveState) {
+            hudFacade.setWaveOverrideText("BOSS WAVE");
+        } else if (currentWave instanceof WaveClearedState) {
+            hudFacade.setWaveOverrideText(currentWave.getWaveLabel());
+        } else {
+            hudFacade.setWaveOverrideText(null);
+        }
+        refreshShopPrompt();
+    }
+
+    public void updateWaveCountdownText(String text) {
+        if (hudFacade != null) {
+            hudFacade.setWaveOverrideText(text);
+        }
+    }
+
+    public void refreshShopPrompt() {
+        if (hudFacade == null) {
+            return;
+        }
+        if (isWeaponShopUnlocked()) {
+            String shopText = "GUN SHOP: [1] SHOTGUN (" + SHOTGUN_COST
+                + " DIAMONDS)  |  [2] SMG (" + SMG_COST + " DIAMONDS)";
+            hudFacade.setWeaponShopPrompt(shopText, canBuyWeapon());
+        } else {
+            hudFacade.setWeaponShopPrompt(null, false);
+        }
+    }
+
+    public HudFacade getHudFacade() {
+        return hudFacade;
+    }
+
+    public HudEventListener getHudListener() {
+        return hudListener;
     }
 
     public GameStateManager getStateManager() {

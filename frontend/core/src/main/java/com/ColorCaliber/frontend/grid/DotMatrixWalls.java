@@ -67,6 +67,10 @@ public class DotMatrixWalls {
     private boolean spaceshipsActive;
     private boolean rippleActive;
     private float ripplePhase;
+    private boolean level1Active;
+    private int level1Frame;
+    private boolean level4Active;
+    private int level4Frame;
     private final WallShip leftShip;
     private final WallShip rightShip;
 
@@ -231,6 +235,10 @@ public class DotMatrixWalls {
         this.spaceshipsActive = false;
         this.rippleActive = false;
         this.ripplePhase = 0f;
+        this.level1Active = false;
+        this.level1Frame = 0;
+        this.level4Active = false;
+        this.level4Frame = 0;
         this.pendingSpaceshipActivationLevel = -1;
 
         this.leftShip = new WallShip(true, 1, cols - 2, 5, 1, 1.3f);
@@ -243,6 +251,10 @@ public class DotMatrixWalls {
         this.spaceshipsActive = false;
         this.rippleActive = false;
         this.ripplePhase = 0f;
+        this.level1Active = false;
+        this.level1Frame = 0;
+        this.level4Active = false;
+        this.level4Frame = 0;
         this.pendingSpaceshipActivationLevel = -1;
         leftShip.reset(5, 1, 1.3f);
         rightShip.reset(totalWidth - 6, -1, 2.5f);
@@ -283,12 +295,32 @@ public class DotMatrixWalls {
         this.ripplePhase = continuousFrame;
     }
 
+    public void setLevel1Active(boolean active) {
+        this.level1Active = active;
+    }
+
+    public void setLevel1Frame(int frame) {
+        this.level1Frame = frame;
+    }
+
+    public void setLevel4Active(boolean active) {
+        this.level4Active = active;
+    }
+
+    public void setLevel4Frame(int frame) {
+        this.level4Frame = frame;
+    }
+
     public void triggerPlayerDeath() {
         this.mode = AnimationMode.DEATH;
         this.modeTimer = 0f;
         this.spaceshipsActive = false;
         this.rippleActive = false;
         this.ripplePhase = 0f;
+        this.level1Active = false;
+        this.level1Frame = 0;
+        this.level4Active = false;
+        this.level4Frame = 0;
         this.pendingSpaceshipActivationLevel = -1;
     }
 
@@ -298,6 +330,10 @@ public class DotMatrixWalls {
         this.spaceshipsActive = false;
         this.rippleActive = false;
         this.ripplePhase = 0f;
+        this.level1Active = false;
+        this.level1Frame = 0;
+        this.level4Active = false;
+        this.level4Frame = 0;
         this.pendingSpaceshipActivationLevel = -1;
     }
 
@@ -385,6 +421,118 @@ public class DotMatrixWalls {
             drawWallShipToLeds(rightShip, SHIP_RIGHT_HULL);
         } else if (rippleActive) {
             updateRippleEffect();
+        } else if (level1Active) {
+            updateLevel1WarningSigns();
+        } else if (level4Active) {
+            updateLevel4DropColumns();
+        }
+    }
+
+    /**
+     * Level 1: Renders pink warning signs with yellow '!' exclamation marks before sweeps and X,
+     * and solid red wall bars when the X strikes.
+     */
+    private void updateLevel1WarningSigns() {
+        int frame = level1Frame;
+        int centerC = cols / 2;
+        int centerR = rows / 2;
+        int leftArmU = centerC;
+        int rightArmU = cols + (rows - 1 - centerR);
+
+        // Sweep 1 (Right-to-Left from bottom-right corner u = totalWidth - 1)
+        if (frame == 0) {
+            drawWarningSign(totalWidth - 2, 0.98f, 0.72f, 0.84f, 0.85f);
+        } else if (frame == 1) {
+            drawWarningSign(totalWidth - 2, 0.98f, 0.36f, 0.56f, 1.0f);
+        } else if (frame == 2) {
+            fillWallBand(totalWidth - 3, totalWidth - 1, CRIMSON_LED, 1.0f);
+        }
+
+        // Sweep 2 (Top-to-Bottom from top corner u = cols - 1 / cols)
+        if (frame == 15) {
+            drawWarningSign(cols - 2, 0.98f, 0.72f, 0.84f, 0.85f);
+            drawWarningSign(cols + 1, 0.98f, 0.72f, 0.84f, 0.85f);
+        } else if (frame == 16) {
+            drawWarningSign(cols - 2, 0.98f, 0.36f, 0.56f, 1.0f);
+            drawWarningSign(cols + 1, 0.98f, 0.36f, 0.56f, 1.0f);
+        } else if (frame == 17) {
+            fillWallBand(cols - 3, cols + 2, CRIMSON_LED, 1.0f);
+        }
+
+        // X warning flash (frames 30..31 light pink, 32 off, 33..34 bright pink) & strike (35..37 red)
+        if (frame == 30 || frame == 31) {
+            drawWarningSign(leftArmU, 0.98f, 0.72f, 0.84f, 0.88f);
+            drawWarningSign(rightArmU, 0.98f, 0.72f, 0.84f, 0.88f);
+        } else if (frame == 33 || frame == 34) {
+            drawWarningSign(leftArmU, 0.98f, 0.36f, 0.56f, 1.0f);
+            drawWarningSign(rightArmU, 0.98f, 0.36f, 0.56f, 1.0f);
+        } else if (frame >= 35 && frame <= 37) {
+            fillWallBand(leftArmU - 1, leftArmU + 1, CRIMSON_LED, 1.0f);
+            fillWallBand(rightArmU - 1, rightArmU + 1, CRIMSON_LED, 1.0f);
+        }
+    }
+
+    private void drawWarningSign(int centerU, float bgR, float bgG, float bgB, float intensity) {
+        for (int u = centerU - 1; u <= centerU + 1; u++) {
+            for (int z = 0; z < WALL_HEIGHT; z++) {
+                setLedRgb(u, z, bgR, bgG, bgB, intensity);
+            }
+        }
+        // Yellow '!' exclamation mark in the center column of the 3x5 LED sign
+        setLedRgb(centerU, 4, 1.0f, 0.90f, 0.22f, 1.0f);
+        setLedRgb(centerU, 3, 1.0f, 0.90f, 0.22f, 1.0f);
+        setLedRgb(centerU, 2, 1.0f, 0.90f, 0.22f, 1.0f);
+        setLedRgb(centerU, 0, 1.0f, 0.90f, 0.22f, 1.0f);
+    }
+
+    private void fillWallBand(int uStart, int uEnd, Color color, float intensity) {
+        for (int u = uStart; u <= uEnd; u++) {
+            for (int z = 0; z < WALL_HEIGHT; z++) {
+                setLed(u, z, color, intensity);
+            }
+        }
+    }
+
+    /**
+     * Level 4: Highlights the wall column(s) above upcoming corner ripple drops
+     * (soft light pink 3..6 frames ahead, brighter pink 1..2 frames ahead).
+     */
+    private void updateLevel4DropColumns() {
+        int totalFrames = 40;
+        int[] dropFrames = new int[] { 0, 8, 16, 24, 32 };
+        int[][] dropWallCols = new int[][] {
+            {},                         // Drop 1: Center (no wall column)
+            { cols - 1, cols },         // Drop 2: Top corner (18, 18) -> both corner wall columns
+            { totalWidth - 1 },         // Drop 3: Right corner (18, 0) -> right edge column
+            {},                         // Drop 4: Bottom corner (0, 0) (away from back walls)
+            { 0 }                       // Drop 5: Left corner (0, 18) -> left edge column
+        };
+
+        for (int i = 0; i < dropFrames.length; i++) {
+            int[] wallUs = dropWallCols[i];
+            if (wallUs.length == 0) {
+                continue;
+            }
+            int framesUntilDrop = (dropFrames[i] - level4Frame + totalFrames) % totalFrames;
+            if (framesUntilDrop >= 3 && framesUntilDrop <= 6) {
+                for (int u : wallUs) {
+                    for (int z = 0; z < WALL_HEIGHT; z++) {
+                        setLedRgb(u, z, 0.96f, 0.72f, 0.84f, 0.55f);
+                    }
+                }
+            } else if (framesUntilDrop == 1 || framesUntilDrop == 2) {
+                for (int u : wallUs) {
+                    for (int z = 0; z < WALL_HEIGHT; z++) {
+                        setLedRgb(u, z, 1.0f, 0.44f, 0.66f, 0.95f);
+                    }
+                }
+            } else if (framesUntilDrop == 0) {
+                for (int u : wallUs) {
+                    for (int z = 0; z < WALL_HEIGHT; z++) {
+                        setLed(u, z, CRIMSON_BRIGHT, 0.90f);
+                    }
+                }
+            }
         }
     }
 

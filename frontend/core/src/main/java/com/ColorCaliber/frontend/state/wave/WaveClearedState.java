@@ -26,6 +26,7 @@ public class WaveClearedState implements WaveState {
             return;
         }
         countdownTimer -= delta;
+        context.getGameManager().updateWaveCountdownText(getWaveLabel());
         if (countdownTimer <= 0f) {
             countdownTimer = 0f;
             roundAdvanced = true;
