@@ -71,6 +71,8 @@ public class DotMatrixWalls {
     private int level1Frame;
     private boolean level4Active;
     private int level4Frame;
+    private boolean bossWarningActive;
+    private float bossWarningProgress;
     private final WallShip leftShip;
     private final WallShip rightShip;
 
@@ -239,6 +241,8 @@ public class DotMatrixWalls {
         this.level1Frame = 0;
         this.level4Active = false;
         this.level4Frame = 0;
+        this.bossWarningActive = false;
+        this.bossWarningProgress = 0f;
         this.pendingSpaceshipActivationLevel = -1;
 
         this.leftShip = new WallShip(true, 1, cols - 2, 5, 1, 1.3f);
@@ -255,6 +259,8 @@ public class DotMatrixWalls {
         this.level1Frame = 0;
         this.level4Active = false;
         this.level4Frame = 0;
+        this.bossWarningActive = false;
+        this.bossWarningProgress = 0f;
         this.pendingSpaceshipActivationLevel = -1;
         leftShip.reset(5, 1, 1.3f);
         rightShip.reset(totalWidth - 6, -1, 2.5f);
@@ -311,6 +317,17 @@ public class DotMatrixWalls {
         this.level4Frame = frame;
     }
 
+    public void setBossWarningActive(boolean active) {
+        this.bossWarningActive = active;
+        if (!active) {
+            this.bossWarningProgress = 0f;
+        }
+    }
+
+    public void setBossWarningProgress(float progress) {
+        this.bossWarningProgress = MathUtils.clamp(progress, 0f, 1f);
+    }
+
     public void triggerPlayerDeath() {
         this.mode = AnimationMode.DEATH;
         this.modeTimer = 0f;
@@ -321,6 +338,8 @@ public class DotMatrixWalls {
         this.level1Frame = 0;
         this.level4Active = false;
         this.level4Frame = 0;
+        this.bossWarningActive = false;
+        this.bossWarningProgress = 0f;
         this.pendingSpaceshipActivationLevel = -1;
     }
 
@@ -334,6 +353,8 @@ public class DotMatrixWalls {
         this.level1Frame = 0;
         this.level4Active = false;
         this.level4Frame = 0;
+        this.bossWarningActive = false;
+        this.bossWarningProgress = 0f;
         this.pendingSpaceshipActivationLevel = -1;
     }
 
@@ -414,6 +435,11 @@ public class DotMatrixWalls {
             return;
         }
 
+        if (bossWarningActive) {
+            updateBossWarningStrobe();
+            return;
+        }
+
         if (spaceshipsActive) {
             updateWallShip(leftShip, delta, playerCol, attackListener);
             updateWallShip(rightShip, delta, (playerRow >= 0) ? (totalWidth - 1 - playerRow) : -1, attackListener);
@@ -425,6 +451,20 @@ public class DotMatrixWalls {
             updateLevel1WarningSigns();
         } else if (level4Active) {
             updateLevel4DropColumns();
+        }
+    }
+
+    private void updateBossWarningStrobe() {
+        float freq = 8f + bossWarningProgress * 14f;
+        float strobe = 0.25f + 0.75f * Math.abs(MathUtils.sin(modeTimer * freq));
+        for (int u = 0; u < totalWidth; u++) {
+            float sweep = 0.65f + 0.35f * MathUtils.sin(u * 0.45f - modeTimer * (10f + bossWarningProgress * 12f));
+            for (int z = 0; z < WALL_HEIGHT; z++) {
+                boolean borderRow = (z == 0 || z == WALL_HEIGHT - 1);
+                float intensity = MathUtils.clamp(strobe * (borderRow ? 1.0f : sweep * 0.85f), 0f, 1f);
+                Color c = (intensity > 0.82f) ? CRIMSON_BRIGHT : CRIMSON_LED;
+                setLed(u, z, c, intensity);
+            }
         }
     }
 

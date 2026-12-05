@@ -118,15 +118,16 @@ public class MenuState implements GameState {
                 public void onSuccess(BackendService.PlayerInfo player) {
                     connecting = false;
                     onlineMain.setActivePlayer(player.id, player.username, player.highScore, player.bestCompletionTime);
-                    gameManager.startNewGame();
+                    gameManager.getStateManager().setState(new IntroCutsceneState(gameManager));
                 }
 
                 @Override
                 public void onError(String message) {
                     connecting = false;
                     onlineMain.setActivePlayer(null, uname, 0, null);
-                    gameManager.startNewGame();
-                    gameManager.showNotification("Offline Mode (" + uname + ")", 2.5f);
+                    gameManager.getStateManager().setState(
+                        new IntroCutsceneState(gameManager, "Offline Mode (" + uname + ")")
+                    );
                 }
             });
         }

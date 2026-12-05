@@ -66,6 +66,19 @@ public class ColourGridArena implements BeatListener {
     private final GridCell[][] cells;
     private final DotMatrixWalls dotMatrixWalls;
     private final List<FallingRedAttack> fallingRedAttacks;
+    private final List<BossWaterRipple> bossWaterRipples;
+
+    private static class BossWaterRipple {
+        final int originCol;
+        final int originRow;
+        int ageFrames;
+
+        BossWaterRipple(int originCol, int originRow) {
+            this.originCol = originCol;
+            this.originRow = originRow;
+            this.ageFrames = -1; // -1 = light pink telegraph before ring expands
+        }
+    }
 
     private int currentRound;
     private String currentPatternName;
@@ -82,6 +95,11 @@ public class ColourGridArena implements BeatListener {
     private float deathSequenceTimer;
     private int deathOriginCol;
     private int deathOriginRow;
+
+    private boolean hazardsEnabled;
+    private boolean patternSteppingEnabled;
+    private float stageFlashTimer;
+    private float stageFlashDuration;
 
     public interface BlueGridListener {
         void onBlueGridCollected();
@@ -135,12 +153,17 @@ public class ColourGridArena implements BeatListener {
 
         this.dotMatrixWalls = new DotMatrixWalls(cols, rows, originX, originY, TILE_WIDTH, TILE_HEIGHT);
         this.fallingRedAttacks = new ArrayList<FallingRedAttack>();
+        this.bossWaterRipples = new ArrayList<BossWaterRipple>();
         this.activeDiamondCells = new ArrayList<GridCell>();
 
         this.currentRound = 1;
         this.currentPatternName = "Isometric Stage: Alternating Red Sweeps";
         this.deathSequenceActive = false;
         this.deathSequenceTimer = 0f;
+        this.hazardsEnabled = true;
+        this.patternSteppingEnabled = true;
+        this.stageFlashTimer = 0f;
+        this.stageFlashDuration = 0.35f;
         resetSweepState();
     }
 
@@ -156,8 +179,140 @@ public class ColourGridArena implements BeatListener {
     }
 
     public void generatePatternForRound(int round, float playerCenterX, float playerCenterY) {
+        setupBaseRoundPattern(round);
+        revealAllImmediately();
+        this.hazardsEnabled = true;
+        this.patternSteppingEnabled = true;
+        this.diamondsCollected = 0;
+        this.activeDiamondCells.clear();
+        spawnMissingDiamonds(playerCenterX, playerCenterY);
+        applyActiveRedSweep();
+    }
+
+    /**
+     * Prepares the level's floor pattern hidden and non-lethal so the Level Pacing
+     * state machine can reveal tiles progressively in sync with the soundtrack BPM.
+     */
+    public void preparePatternForIntro(int round, float playerCenterX, float playerCenterY) {
+        setupBaseRoundPattern(round);
+        this.hazardsEnabled = false;
+        this.patternSteppingEnabled = false;
+        this.diamondsCollected = 0;
+        this.activeDiamondCells.clear();
+        this.stageFlashTimer = 0f;
+
+        // Apply frame 0 pattern visually (safe/non-lethal until combat activates)
+        applyActiveRedSweep();
+
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                cells[c][r].hideForIntro();
+            }
+        }
+    }
+
+    /**
+     * Activates lethal floor hazards, resumes beat-driven pattern stepping, and spawns
+     * round diamonds once the level intro sequence finishes.
+     */
+    public void activateCombatAfterIntro(float playerCenterX, float playerCenterY) {
+        revealAllImmediately();
+        this.hazardsEnabled = true;
+        this.patternSteppingEnabled = true;
+        resetSweepState();
+        this.diamondsCollected = 0;
+        this.activeDiamondCells.clear();
+        spawnMissingDiamonds(playerCenterX, playerCenterY);
+        applyActiveRedSweep();
+    }
+
+    public void revealTiles(List<GridCoord> batch) {
+        if (batch == null) {
+            return;
+        }
+        for (int i = 0; i < batch.size(); i++) {
+            GridCoord coord = batch.get(i);
+            int c = coord.getCol();
+            int r = coord.getRow();
+            if (c >= 0 && c < cols && r >= 0 && r < rows) {
+                cells[c][r].triggerReveal();
+            }
+        }
+    }
+
+    public void revealAllImmediately() {
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                cells[c][r].revealImmediately();
+            }
+        }
+    }
+
+    public void triggerStageSynthwaveFlash(float duration) {
+        float clamped = Math.max(0.08f, duration);
+        this.stageFlashDuration = clamped;
+        this.stageFlashTimer = Math.max(this.stageFlashTimer, clamped);
+    }
+
+    public LevelGridPattern createGridPatternSnapshot() {
+        return new LevelGridPattern(currentRound, this);
+    }
+
+    public GridCell getCell(int col, int row) {
+        if (col < 0 || col >= cols || row < 0 || row >= rows) {
+            return null;
+        }
+        return cells[col][row];
+    }
+
+    public boolean areHazardsEnabled() {
+        return hazardsEnabled;
+    }
+
+    public void triggerBossWaterDropletRipple(int originCol, int originRow) {
+        int clampedC = MathUtils.clamp(originCol, 0, cols - 1);
+        int clampedR = MathUtils.clamp(originRow, 0, rows - 1);
+        bossWaterRipples.add(new BossWaterRipple(clampedC, clampedR));
+        applyActiveRedSweep();
+    }
+
+    public void updateBossWarningRipple(float elapsed) {
+        float centerC = (cols - 1) * 0.5f;
+        float centerR = (rows - 1) * 0.5f;
+        float waveRadius = (elapsed * 9.5f) % 14f;
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                GridCell cell = cells[c][r];
+                if (isSafeZone(cell.getBaseType())) {
+                    cell.revertToBaseType();
+                    continue;
+                }
+                float dc = c - centerC;
+                float dr = r - centerR;
+                float dist = (float) Math.sqrt(dc * dc + dr * dr);
+                if (Math.abs(dist - waveRadius) <= 1.1f) {
+                    cell.setCurrentType(GridType.PINK);
+                } else if (Math.abs(dist - waveRadius) <= 2.0f) {
+                    cell.setCurrentType(GridType.LIGHT_PINK);
+                } else {
+                    cell.revertToBaseType();
+                }
+            }
+        }
+    }
+
+    public void clearBossWarningRipple() {
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                cells[c][r].revertToBaseType();
+            }
+        }
+    }
+
+    private void setupBaseRoundPattern(int round) {
         this.currentRound = Math.max(1, round);
         this.fallingRedAttacks.clear();
+        this.bossWaterRipples.clear();
         this.deathSequenceActive = false;
         this.deathSequenceTimer = 0f;
 
@@ -195,10 +350,6 @@ public class ColourGridArena implements BeatListener {
         }
 
         resetSweepState();
-        this.diamondsCollected = 0;
-        this.activeDiamondCells.clear();
-        spawnMissingDiamonds(playerCenterX, playerCenterY);
-        applyActiveRedSweep();
     }
 
     private void spawnMissingDiamonds(float avoidWorldX, float avoidWorldY) {
@@ -274,16 +425,20 @@ public class ColourGridArena implements BeatListener {
         int playerCol = (feetCell != null) ? feetCell.getCol() : -1;
         int playerRow = (feetCell != null) ? feetCell.getRow() : -1;
 
+        if (stageFlashTimer > 0f) {
+            stageFlashTimer = Math.max(0f, stageFlashTimer - delta);
+        }
+
         patternFrameElapsed += delta;
-        dotMatrixWalls.setLevel1Active(currentRound == 1);
+        dotMatrixWalls.setLevel1Active(hazardsEnabled && currentRound == 1);
         dotMatrixWalls.setLevel1Frame(currentPatternFrame);
-        dotMatrixWalls.setRippleActive(currentRound == 3);
-        if (currentRound == 3) {
+        dotMatrixWalls.setRippleActive(hazardsEnabled && currentRound == 3);
+        if (hazardsEnabled && currentRound == 3) {
             dotMatrixWalls.setRipplePhase(computeContinuousPatternFrame());
         }
-        dotMatrixWalls.setLevel4Active(currentRound == 4);
+        dotMatrixWalls.setLevel4Active(hazardsEnabled && currentRound == 4);
         dotMatrixWalls.setLevel4Frame(currentPatternFrame);
-        dotMatrixWalls.update(delta, playerCol, playerRow, wallAttackListener);
+        dotMatrixWalls.update(delta, playerCol, playerRow, hazardsEnabled ? wallAttackListener : null);
 
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
@@ -291,7 +446,7 @@ public class ColourGridArena implements BeatListener {
             }
         }
 
-        if (feetCell != null && activeDiamondCells.remove(feetCell)) {
+        if (hazardsEnabled && feetCell != null && activeDiamondCells.remove(feetCell)) {
             feetCell.setPatternType(GridType.NORMAL);
             diamondsCollected++;
             int roundBeforeNotify = this.currentRound;
@@ -308,7 +463,7 @@ public class ColourGridArena implements BeatListener {
         if (!player.isDodgeRolling() && !player.isAirborne()) {
             if (feetCell != null) {
                 GridType type = feetCell.getCurrentType();
-                if (type == GridType.RED) {
+                if (hazardsEnabled && type == GridType.RED) {
                     player.applyRedGridDamage(10f);
                 } else if (isSafeZone(type)) {
                     player.heal(12f * delta);
@@ -374,6 +529,9 @@ public class ColourGridArena implements BeatListener {
 
     @Override
     public void onBeat(int beatIndex) {
+        if (!patternSteppingEnabled) {
+            return;
+        }
         currentPatternFrame = (currentPatternFrame + 1) % getTotalFramesForCurrentRound();
         patternFrameElapsed = 0f;
         stepFallingRedAttacksOnBeat();
@@ -406,6 +564,15 @@ public class ColourGridArena implements BeatListener {
             attack.headPos -= 1f;
             if (attack.headPos + attack.trailLength < 0f) {
                 it.remove();
+            }
+        }
+
+        Iterator<BossWaterRipple> rippleIt = bossWaterRipples.iterator();
+        while (rippleIt.hasNext()) {
+            BossWaterRipple ripple = rippleIt.next();
+            ripple.ageFrames++;
+            if (ripple.ageFrames > 14) {
+                rippleIt.remove();
             }
         }
     }
@@ -476,8 +643,43 @@ public class ColourGridArena implements BeatListener {
         if (currentRound == 4) {
             return evaluateLevel4RippleDrops(c, r, currentPatternFrame);
         }
-        // Level 5 (Boss): red hazards are driven by Space Invader wall ship attacks
-        return null;
+        // Level 5 (Boss): combine wall ship attacks with Boss-triggered Level 3 water droplet ripples
+        return evaluateBossWaterRipples(c, r);
+    }
+
+    private GridType evaluateBossWaterRipples(int c, int r) {
+        if (bossWaterRipples.isEmpty()) {
+            return null;
+        }
+        float halfExtent = Math.max((cols - 1) * 0.5f, (rows - 1) * 0.5f);
+        GridType result = null;
+        for (int i = 0; i < bossWaterRipples.size(); i++) {
+            BossWaterRipple ripple = bossWaterRipples.get(i);
+            float dc = c - ripple.originCol;
+            float dr = r - ripple.originRow;
+            float dn = (float) Math.sqrt(dc * dc + dr * dr) / halfExtent;
+            int age = ripple.ageFrames;
+
+            if (age < 0) {
+                if (dn <= 0.165f && result == null) {
+                    result = GridType.LIGHT_PINK;
+                }
+            } else if (age == 0) {
+                if (dn <= 0.165f) {
+                    return GridType.RED;
+                }
+            } else if (age == 1) {
+                if (dn <= 0.30f) {
+                    return GridType.RED;
+                }
+            } else if (age <= 12) {
+                float centerRadius = LEVEL3_RING_BASE_RADIUS + LEVEL3_RING_RADIUS_STEP * age;
+                if (Math.abs(dn - centerRadius) <= 0.085f) {
+                    return GridType.RED;
+                }
+            }
+        }
+        return result;
     }
 
     /**
@@ -781,11 +983,27 @@ public class ColourGridArena implements BeatListener {
             }
         }
 
-        if (currentRound == 1) {
+        if (currentRound == 1 && cells[1][1].isRevealed()) {
             renderCornerPadWhiteOutline(shapeRenderer, 1, 1);
             renderCornerPadWhiteOutline(shapeRenderer, cols - 3, 1);
             renderCornerPadWhiteOutline(shapeRenderer, 1, rows - 3);
             renderCornerPadWhiteOutline(shapeRenderer, cols - 3, rows - 3);
+        }
+
+        if (stageFlashTimer > 0f) {
+            float alpha = MathUtils.clamp(stageFlashTimer / Math.max(0.05f, stageFlashDuration), 0f, 1f);
+            float thick = 3.0f + alpha * 4.5f;
+            shapeRenderer.setColor(0.08f, 0.96f, 1.0f, alpha * 0.85f);
+            shapeRenderer.rectLine(floorBottomX, floorBottomY, floorRightX, floorRightY, thick);
+            shapeRenderer.rectLine(floorRightX, floorRightY, floorTopX, floorTopY, thick);
+            shapeRenderer.rectLine(floorTopX, floorTopY, floorLeftX, floorLeftY, thick);
+            shapeRenderer.rectLine(floorLeftX, floorLeftY, floorBottomX, floorBottomY, thick);
+
+            shapeRenderer.setColor(1.0f, 0.20f, 0.85f, alpha * 0.45f);
+            shapeRenderer.rectLine(floorBottomX, floorBottomY, floorRightX, floorRightY, thick * 2.0f);
+            shapeRenderer.rectLine(floorRightX, floorRightY, floorTopX, floorTopY, thick * 2.0f);
+            shapeRenderer.rectLine(floorTopX, floorTopY, floorLeftX, floorLeftY, thick * 2.0f);
+            shapeRenderer.rectLine(floorLeftX, floorLeftY, floorBottomX, floorBottomY, thick * 2.0f);
         }
 
         for (int i = 0; i < fallingRedAttacks.size(); i++) {

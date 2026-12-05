@@ -1,7 +1,5 @@
 package com.ColorCaliber.frontend.state.round;
 
-import com.ColorCaliber.frontend.entity.Player;
-import com.ColorCaliber.frontend.grid.ColourGridArena;
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
 
@@ -13,8 +11,6 @@ public abstract class AbstractRoundState implements RoundState {
     @Override
     public void enter(RoundManager context, boolean triggerWallBanner) {
         GameManager gm = context.getGameManager();
-        Player player = gm.getPlayer();
-        ColourGridArena gridArena = gm.getGridArena();
 
         gm.resetRoundProgress();
         gm.getBulletPool().freeAll();
@@ -22,21 +18,18 @@ public abstract class AbstractRoundState implements RoundState {
 
         gm.getBeatTracker().setBpm(getBpm());
         AudioManager.getInstance().playMusic(getMusicPath(), true);
-        gridArena.generatePatternForRound(getRoundNumber(), player.getCenterX(), player.getCenterY());
 
-        if (triggerWallBanner) {
-            gridArena.getDotMatrixWalls().triggerLevelUp(getRoundNumber(), shouldActivateWallShips());
-        } else if (shouldActivateWallShips()) {
-            gridArena.getDotMatrixWalls().setSpaceshipsActive(true);
-        } else {
-            gridArena.getDotMatrixWalls().reset();
-        }
-
-        context.getWaveManager().startForRound(getRoundNumber());
+        // Stage the wave label without spawning enemies yet, then drive the
+        // 4-stage beat-synchronized intro via LevelPacingController.
+        context.getWaveManager().prepareForRoundIntro(getRoundNumber());
+        gm.getLevelPacingController().startLevelIntro(getRoundNumber(), shouldActivateWallShips());
     }
 
     @Override
     public void update(RoundManager context, float delta) {
+        if (!context.getGameManager().getLevelPacingController().isCombatActive()) {
+            return;
+        }
         context.getWaveManager().update(delta);
     }
 

@@ -1,5 +1,6 @@
 package com.ColorCaliber.frontend.weapon;
 
+import com.ColorCaliber.frontend.entity.BulletStyle;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
@@ -10,11 +11,11 @@ import com.badlogic.gdx.math.MathUtils;
  * but each individual bullet deals reduced damage.
  */
 public class SmgWeapon extends Weapon {
-    private static final Color BULLET_COLOR = new Color(0.4f, 1f, 0.35f, 1f);
+    private static final Color BULLET_COLOR = new Color(0.32f, 1f, 0.36f, 1f);
     private static final float MAX_JITTER_RAD = (float) Math.toRadians(4.0);
 
     public SmgWeapon() {
-        // Rapid automatic fire (0.07s between shots), reduced damage per bullet (10 vs 25)
+        // Rapid automatic fire (0.07s between shots), reduced damage per bullet (10 vs 20)
         super("Rapid SMG", 0.07f, 10f, 640f);
     }
 
@@ -25,9 +26,10 @@ public class SmgWeapon extends Weapon {
         if (isShootHeld && cooldownTimer <= 0f) {
             float jitter = MathUtils.random(-MAX_JITTER_RAD, MAX_JITTER_RAD);
             bulletPool.spawnBullet(
-                startX, startY, 8f,
+                startX, startY, 9f,
                 angleRad + jitter, bulletSpeed, baseDamage,
-                true, BULLET_COLOR, arenaWidth, arenaHeight
+                true, BULLET_COLOR, BulletStyle.PLAYER_SMG,
+                arenaWidth, arenaHeight
             );
             cooldownTimer = fireDelay;
         }

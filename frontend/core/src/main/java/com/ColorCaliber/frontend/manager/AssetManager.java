@@ -1,5 +1,6 @@
 package com.ColorCaliber.frontend.manager;
 
+import com.ColorCaliber.frontend.entity.BulletStyle;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Color;
@@ -76,9 +77,15 @@ public class AssetManager implements Disposable {
 
     private Texture allUiTexture;
     private Texture dodgeBarAtlasTexture;
+    private Texture bulletPart3ATexture;
+    private Texture bulletPart3BTexture;
+    private Texture bulletPart4ATexture;
     private TextureRegion[] heartRegions;
     private TextureRegion blueDiamondRegion;
     private final Map<String, TextureRegion[]> dodgeBarsByColor = new HashMap<String, TextureRegion[]>();
+    private final Map<BulletStyle, TextureRegion> bulletRegions = new HashMap<BulletStyle, TextureRegion>();
+
+    private static final int BULLET_TILE_SIZE = 24;
 
     private BitmapFont hudSmallFont;
     private BitmapFont hudCounterFont;
@@ -102,8 +109,67 @@ public class AssetManager implements Disposable {
             return;
         }
         loadUiTextures();
+        loadBulletTextures();
         loadFonts();
         loaded = true;
+    }
+
+    /**
+     * Loads and slices shared 24x24 Flyweight bullet TextureRegions with Nearest filtering:
+     * - Part 3A / 3B: Player guns (distinct color per weapon: Cyan Gun, Green SMG, Gold/Orange Shotgun)
+     * - Part 4A: Enemy bullets only (distinct orb/ring/star per enemy tier & Boss)
+     */
+    private void loadBulletTextures() {
+        if (Gdx.files == null) {
+            return;
+        }
+        bulletRegions.clear();
+
+        FileHandle part3A = Gdx.files.internal("Bullet 24x24 Free Part 3A.png");
+        if (part3A.exists()) {
+            bulletPart3ATexture = new Texture(part3A);
+            bulletPart3ATexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            // Shotgun: Gold/Orange chunky jagged shard (row 2, col 8)
+            bulletRegions.put(BulletStyle.PLAYER_SHOTGUN, sliceBulletTile(bulletPart3ATexture, 8, 2));
+        }
+
+        FileHandle part3B = Gdx.files.internal("Bullet 24x24 Free Part 3B.png");
+        if (part3B.exists()) {
+            bulletPart3BTexture = new Texture(part3B);
+            bulletPart3BTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            // Straight Blaster (Gun): Cyan glowing neon bolt/orb (row 0, col 16)
+            bulletRegions.put(BulletStyle.PLAYER_GUN, sliceBulletTile(bulletPart3BTexture, 16, 0));
+            // Rapid SMG: Neon Green narrow rapid-fire dart/needle (row 8, col 0)
+            bulletRegions.put(BulletStyle.PLAYER_SMG, sliceBulletTile(bulletPart3BTexture, 0, 8));
+        }
+
+        FileHandle part4A = Gdx.files.internal("Bullet 24x24 Free Part 4A.png");
+        if (part4A.exists()) {
+            bulletPart4ATexture = new Texture(part4A);
+            bulletPart4ATexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            // Enemy 1 (Basic): Small crisp crimson/red energy ring/orb (row 5, col 0)
+            bulletRegions.put(BulletStyle.ENEMY_BASIC, sliceBulletTile(bulletPart4ATexture, 0, 5));
+            // Enemy 2 (Xtal): Purple swirling energy core (row 12, col 0)
+            bulletRegions.put(BulletStyle.ENEMY_TYPE_2, sliceBulletTile(bulletPart4ATexture, 0, 12));
+            // Enemy 3: Medium hollow-core fiery orange ring (row 0, col 16)
+            bulletRegions.put(BulletStyle.ENEMY_TYPE_3, sliceBulletTile(bulletPart4ATexture, 16, 0));
+            // Enemy 4 (Omnidroid Miniboss): Heavy fiery armored plasma star (row 1, col 8)
+            bulletRegions.put(BulletStyle.ENEMY_MINIBOSS, sliceBulletTile(bulletPart4ATexture, 8, 1));
+            // Boss Primary: Large menacing magenta/purple plasma star (row 11, col 8)
+            bulletRegions.put(BulletStyle.ENEMY_BOSS, sliceBulletTile(bulletPart4ATexture, 8, 11));
+            // Boss Secondary: Large crimson/gold swirling orb (row 4, col 0)
+            bulletRegions.put(BulletStyle.ENEMY_BOSS_ORB, sliceBulletTile(bulletPart4ATexture, 0, 4));
+        }
+    }
+
+    private static TextureRegion sliceBulletTile(Texture sheet, int col, int row) {
+        return new TextureRegion(
+            sheet,
+            col * BULLET_TILE_SIZE,
+            row * BULLET_TILE_SIZE,
+            BULLET_TILE_SIZE,
+            BULLET_TILE_SIZE
+        );
     }
 
     private void loadUiTextures() {
@@ -324,6 +390,14 @@ public class AssetManager implements Disposable {
         return dodgeBarsByColor.get(CALIBER_CYAN);
     }
 
+    public TextureRegion getBulletRegion(BulletStyle style) {
+        ensureLoaded();
+        if (style == null) {
+            return null;
+        }
+        return bulletRegions.get(style);
+    }
+
     public BitmapFont getHudSmallFont() {
         ensureLoaded();
         return hudSmallFont;
@@ -354,6 +428,19 @@ public class AssetManager implements Disposable {
             dodgeBarAtlasTexture.dispose();
             dodgeBarAtlasTexture = null;
         }
+        if (bulletPart3ATexture != null) {
+            bulletPart3ATexture.dispose();
+            bulletPart3ATexture = null;
+        }
+        if (bulletPart3BTexture != null) {
+            bulletPart3BTexture.dispose();
+            bulletPart3BTexture = null;
+        }
+        if (bulletPart4ATexture != null) {
+            bulletPart4ATexture.dispose();
+            bulletPart4ATexture = null;
+        }
+        bulletRegions.clear();
         heartRegions = null;
         blueDiamondRegion = null;
         dodgeBarsByColor.clear();

@@ -136,8 +136,10 @@ public class BeatTracker {
     }
 
     private void notifyListeners(int beatIndex) {
-        for (int i = 0; i < listeners.size(); i++) {
-            listeners.get(i).onBeat(beatIndex);
+        // Iterate over a snapshot so listeners can safely unsubscribe during onBeat
+        List<BeatListener> snapshot = new ArrayList<BeatListener>(listeners);
+        for (int i = 0; i < snapshot.size(); i++) {
+            snapshot.get(i).onBeat(beatIndex, bpm);
         }
     }
 

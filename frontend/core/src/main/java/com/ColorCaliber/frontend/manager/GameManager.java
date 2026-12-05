@@ -12,6 +12,7 @@ import com.ColorCaliber.frontend.state.GameOverState;
 import com.ColorCaliber.frontend.state.GameStateManager;
 import com.ColorCaliber.frontend.state.PlayingState;
 import com.ColorCaliber.frontend.state.VictoryState;
+import com.ColorCaliber.frontend.state.pacing.LevelPacingController;
 import com.ColorCaliber.frontend.state.round.RoundManager;
 import com.ColorCaliber.frontend.state.wave.BossWaveState;
 import com.ColorCaliber.frontend.state.wave.WaveClearedState;
@@ -46,6 +47,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     private final GameStateManager stateManager;
     private final RoundManager roundManager;
+    private final LevelPacingController levelPacingController;
     private GameState gameState;
     private final Player player;
     private final ColourGridArena gridArena;
@@ -71,10 +73,12 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private float roundBannerTimer;
     private String statusNotification;
     private float notificationTimer;
+    private float cameraShakeIntensity;
 
     private GameManager() {
         this.stateManager = new GameStateManager();
         this.roundManager = new RoundManager(this);
+        this.levelPacingController = new LevelPacingController(this);
         this.bulletPool = new BulletPool();
         this.enemyPool = new EnemyPool();
         this.gridArena = new ColourGridArena(ARENA_WIDTH, ARENA_HEIGHT);
@@ -110,9 +114,11 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.finalScore = 0;
         this.statusNotification = null;
         this.notificationTimer = 0f;
+        this.cameraShakeIntensity = 0f;
 
         bulletPool.freeAll();
         enemyPool.freeAll();
+        levelPacingController.reset();
         hudFacade.resetForCombat();
         player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
         gridArena.getDotMatrixWalls().reset();
@@ -184,6 +190,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         beatTracker.update(delta, AudioManager.getInstance());
         gridArena.update(delta, player, this);
+        levelPacingController.update(delta);
         if (getGameState() != GameState.PLAYING) {
             return;
         }
@@ -208,10 +215,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         for (int i = 0; i < activeEnemies.size(); i++) {
             Enemy a = activeEnemies.get(i);
-            if (!a.isActive() || a.isDying()) continue;
+            if (!a.isActive() || a.isDying() || a.isDropping()) continue;
             for (int j = i + 1; j < activeEnemies.size(); j++) {
                 Enemy b = activeEnemies.get(j);
-                if (!b.isActive() || b.isDying()) continue;
+                if (!b.isActive() || b.isDying() || b.isDropping()) continue;
                 float dx = b.getCenterX() - a.getCenterX();
                 float dy = b.getCenterY() - a.getCenterY();
                 float minDist = Math.max(36f, (a.getWidth() + b.getWidth()) * 0.55f);
@@ -256,7 +263,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             if (bullet.isFromPlayer()) {
                 for (int j = 0; j < activeEnemies.size(); j++) {
                     Enemy enemy = activeEnemies.get(j);
-                    if (!enemy.isActive() || enemy.isDying()) continue;
+                    if (!enemy.isActive() || enemy.isInvulnerable()) continue;
 
                     if (bullet.getBounds().overlaps(enemy.getBounds())) {
                         enemy.takeDamage(bullet.getDamage());
@@ -276,7 +283,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         for (int j = 0; j < activeEnemies.size(); j++) {
             Enemy enemy = activeEnemies.get(j);
-            if (enemy.isActive() && !enemy.isDying() && enemy.getBounds().overlaps(player.getBounds())) {
+            if (enemy.isActive() && !enemy.isInvulnerable() && enemy.getBounds().overlaps(player.getBounds())) {
                 if (!player.isDodgeRolling()) {
                     player.applyRedGridDamage(12f);
                 }
@@ -359,6 +366,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public void onVictory() {
         this.gameState = GameState.VICTORY;
         this.finalScore = this.score;
+        this.cameraShakeIntensity = 0f;
+        levelPacingController.reset();
 
         if (bestCompletionTime < 0f || elapsedTime < bestCompletionTime) {
             bestCompletionTime = elapsedTime;
@@ -379,6 +388,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         }
 
         bulletPool.freeAll();
+        this.cameraShakeIntensity = 0f;
+        levelPacingController.reset();
         List<Enemy> activeEnemies = enemyPool.getActiveObjects();
         for (int i = 0; i < activeEnemies.size(); i++) {
             activeEnemies.get(i).onPlayerDied();
@@ -415,7 +426,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         int maxWave = (level >= 5) ? 1 : 3;
 
         hudListener.onWaveInfoChanged(level, maxLevel, wave, maxWave);
-        if (currentWave instanceof BossWaveState) {
+        if (!levelPacingController.isCombatActive()) {
+            // Preserve the intro status text while the level intro sequence is running
+        } else if (currentWave instanceof BossWaveState) {
             hudFacade.setWaveOverrideText("BOSS WAVE");
         } else if (currentWave instanceof WaveClearedState) {
             hudFacade.setWaveOverrideText(currentWave.getWaveLabel());
@@ -458,6 +471,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public RoundManager getRoundManager() {
         return roundManager;
+    }
+
+    public LevelPacingController getLevelPacingController() {
+        return levelPacingController;
     }
 
     public WaveManager getWaveManager() {
@@ -551,5 +568,13 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public String getStatusNotification() {
         return notificationTimer > 0f ? statusNotification : null;
+    }
+
+    public float getCameraShakeIntensity() {
+        return cameraShakeIntensity;
+    }
+
+    public void setCameraShakeIntensity(float cameraShakeIntensity) {
+        this.cameraShakeIntensity = Math.max(0f, cameraShakeIntensity);
     }
 }

@@ -155,6 +155,15 @@ public class HudFacade implements HudEventListener {
         }
     }
 
+    @Override
+    public void onCombatLive(int level, String waveLabel) {
+        waveHeaderWidget.setOverrideWaveText(null);
+        String subtitle = (waveLabel != null && !waveLabel.isEmpty())
+            ? "LEVEL " + level + " — " + waveLabel
+            : "LEVEL " + level;
+        onTriggerBanner("FIGHT!", subtitle);
+    }
+
     public HudGroup getCombatHudGroup() {
         return combatHudGroup;
     }

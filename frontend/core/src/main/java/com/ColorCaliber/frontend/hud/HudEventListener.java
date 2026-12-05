@@ -18,4 +18,11 @@ public interface HudEventListener {
     void onWaveInfoChanged(int level, int maxLevel, int wave, int maxWave);
 
     void onTriggerBanner(String title, String subtitle);
+
+    /**
+     * Notifies the HUD that the level intro sequence has finished and combat is live.
+     */
+    default void onCombatLive(int level, String waveLabel) {
+        onTriggerBanner("FIGHT!", "LEVEL " + level + (waveLabel != null && !waveLabel.isEmpty() ? " — " + waveLabel : ""));
+    }
 }

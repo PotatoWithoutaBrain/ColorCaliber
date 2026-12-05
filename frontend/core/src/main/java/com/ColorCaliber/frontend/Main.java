@@ -5,6 +5,7 @@ import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.manager.AssetManager;
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
+import com.ColorCaliber.frontend.state.MainMenuState;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
@@ -24,7 +25,7 @@ public class Main extends ApplicationAdapter {
     private static final float MAX_DELTA = 0.05f;
     private static final float CROSSHAIR_SIZE = 18f;
 
-    private static final float STAGE_CAMERA_ZOOM = 1.44f;
+    private static final float STAGE_CAMERA_ZOOM = 1.20f;
     private static final float STAGE_CAMERA_BASE_X = GameManager.WORLD_WIDTH * 0.5f;
     private static final float STAGE_CAMERA_BASE_Y = 535f;
     private static final float MAX_CAM_SWAY_X = 20f;
@@ -78,6 +79,7 @@ public class Main extends ApplicationAdapter {
         }
 
         gameManager = GameManager.getInstance();
+        gameManager.getStateManager().setState(new MainMenuState(gameManager));
         smoothParallaxX = 0f;
         smoothParallaxY = 0f;
     }
@@ -107,8 +109,12 @@ public class Main extends ApplicationAdapter {
         float swayX = MathUtils.clamp(smoothParallaxX * 0.035f, -MAX_CAM_SWAY_X, MAX_CAM_SWAY_X);
         float swayY = MathUtils.clamp(smoothParallaxY * 0.025f, -MAX_CAM_SWAY_Y, MAX_CAM_SWAY_Y);
 
+        float shake = gameManager.getCameraShakeIntensity();
+        float shakeX = shake > 0f ? MathUtils.random(-shake, shake) : 0f;
+        float shakeY = shake > 0f ? MathUtils.random(-shake, shake) : 0f;
+
         worldCamera.zoom = STAGE_CAMERA_ZOOM;
-        worldCamera.position.set(STAGE_CAMERA_BASE_X + swayX, STAGE_CAMERA_BASE_Y + swayY, 0f);
+        worldCamera.position.set(STAGE_CAMERA_BASE_X + swayX + shakeX, STAGE_CAMERA_BASE_Y + swayY + shakeY, 0f);
         worldCamera.update();
     }
 
@@ -205,8 +211,13 @@ public class Main extends ApplicationAdapter {
         if (crosshairTexture != null) {
             crosshairTexture.dispose();
         }
-        if (gameManager != null && gameManager.getPlayer() != null) {
-            gameManager.getPlayer().dispose();
+        if (gameManager != null) {
+            if (gameManager.getLevelPacingController() != null) {
+                gameManager.getLevelPacingController().dispose();
+            }
+            if (gameManager.getPlayer() != null) {
+                gameManager.getPlayer().dispose();
+            }
         }
         EnemySpriteAnimation.disposeAllSharedResources();
         AssetManager.getInstance().dispose();

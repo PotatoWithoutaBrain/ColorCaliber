@@ -90,6 +90,7 @@ public class PlayingState implements GameState {
     @Override
     public void renderWorldShapes(ShapeRenderer shapeRenderer) {
         gameManager.getGridArena().render(shapeRenderer);
+        gameManager.getLevelPacingController().renderGroundEffects(shapeRenderer);
 
         List<Enemy> enemies = gameManager.getEnemyPool().getActiveObjects();
         for (int i = 0; i < enemies.size(); i++) {
@@ -113,6 +114,7 @@ public class PlayingState implements GameState {
         );
 
         player.render(shapeRenderer);
+        gameManager.getLevelPacingController().renderLightBeams(shapeRenderer);
     }
 
     @Override
@@ -145,11 +147,28 @@ public class PlayingState implements GameState {
                 enemy.render(spriteBatch);
             }
         }
+
+        // Render pixel-art bullet sprites on top of entities for high bullet-hell readability
+        List<Bullet> bullets = gameManager.getBulletPool().getActiveObjects();
+        for (int i = 0; i < bullets.size(); i++) {
+            bullets.get(i).render(spriteBatch);
+        }
     }
 
     @Override
     public void renderUiShapes(ShapeRenderer shapeRenderer) {
-        // HUD is rendered cleanly via HudFacade SpriteBatch widgets
+        // Pulsing crimson screen-edge vignette during the 5-second Boss warning intro
+        float warn = gameManager.getLevelPacingController().getBossWarningIntensity();
+        if (warn > 0.01f) {
+            float w = GameManager.WORLD_WIDTH;
+            float h = GameManager.WORLD_HEIGHT;
+            float edge = 46f;
+            shapeRenderer.setColor(0.95f, 0.06f, 0.16f, warn * 0.42f);
+            shapeRenderer.rect(0f, 0f, w, edge);
+            shapeRenderer.rect(0f, h - edge, w, edge);
+            shapeRenderer.rect(0f, edge, edge, h - edge * 2f);
+            shapeRenderer.rect(w - edge, edge, edge, h - edge * 2f);
+        }
     }
 
     @Override
@@ -159,5 +178,6 @@ public class PlayingState implements GameState {
 
     @Override
     public void exit() {
+        gameManager.getLevelPacingController().unsubscribeFromBeats();
     }
 }

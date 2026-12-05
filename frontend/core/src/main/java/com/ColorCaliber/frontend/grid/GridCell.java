@@ -20,6 +20,14 @@ public class GridCell {
     private GridType currentType;
     private float pulseTimer;
 
+    private boolean revealed;
+    private float revealAnimProgress;
+    private float synthwaveFlashTimer;
+    private float synthwaveFlashDuration;
+
+    private static final float REVEAL_ANIM_DURATION = 0.28f;
+    private static final float DEFAULT_REVEAL_FLASH_DURATION = 0.36f;
+
     public GridCell(int col, int row, float isoX, float isoY, float tileWidth, float tileHeight) {
         this.col = col;
         this.row = row;
@@ -31,6 +39,10 @@ public class GridCell {
         this.baseType = GridType.NORMAL;
         this.currentType = GridType.NORMAL;
         this.pulseTimer = 0f;
+        this.revealed = true;
+        this.revealAnimProgress = 1f;
+        this.synthwaveFlashTimer = 0f;
+        this.synthwaveFlashDuration = DEFAULT_REVEAL_FLASH_DURATION;
     }
 
     public GridCell(int col, int row, float x, float y, float size) {
@@ -50,16 +62,79 @@ public class GridCell {
         this.currentType = this.baseType;
     }
 
+    public void hideForIntro() {
+        this.revealed = false;
+        this.revealAnimProgress = 0f;
+        this.synthwaveFlashTimer = 0f;
+    }
+
+    public void triggerReveal() {
+        this.revealed = true;
+        this.revealAnimProgress = 0f;
+        this.synthwaveFlashDuration = DEFAULT_REVEAL_FLASH_DURATION;
+        this.synthwaveFlashTimer = DEFAULT_REVEAL_FLASH_DURATION;
+    }
+
+    public void revealImmediately() {
+        this.revealed = true;
+        this.revealAnimProgress = 1f;
+        this.synthwaveFlashTimer = 0f;
+    }
+
+    public void triggerSynthwavePulse(float duration) {
+        if (duration <= 0f) {
+            return;
+        }
+        this.synthwaveFlashDuration = Math.max(duration, 0.05f);
+        this.synthwaveFlashTimer = Math.max(this.synthwaveFlashTimer, duration);
+    }
+
+    public boolean isRevealed() {
+        return revealed;
+    }
+
     public void update(float delta) {
         pulseTimer += delta * 4f;
+        if (revealed && revealAnimProgress < 1f) {
+            revealAnimProgress = Math.min(1f, revealAnimProgress + delta / REVEAL_ANIM_DURATION);
+        }
+        if (synthwaveFlashTimer > 0f) {
+            synthwaveFlashTimer = Math.max(0f, synthwaveFlashTimer - delta);
+        }
     }
 
     /**
      * Renders the tile face as a 2:1 isometric diamond (rhombus).
      */
     public void render(ShapeRenderer shapeRenderer) {
-        float hw = tileWidth * 0.5f - 1.2f;
-        float hh = tileHeight * 0.5f - 0.7f;
+        float baseHw = tileWidth * 0.5f - 1.2f;
+        float baseHh = tileHeight * 0.5f - 0.7f;
+
+        if (!revealed) {
+            // Dormant dark synthwave socket awaiting BPM-synced reveal
+            boolean alt = (col + row) % 2 == 0;
+            if (alt) {
+                shapeRenderer.setColor(0.085f, 0.095f, 0.145f, 1f);
+            } else {
+                shapeRenderer.setColor(0.072f, 0.080f, 0.125f, 1f);
+            }
+            shapeRenderer.triangle(isoX, isoY + baseHh, isoX - baseHw, isoY, isoX + baseHw, isoY);
+            shapeRenderer.triangle(isoX, isoY - baseHh, isoX - baseHw, isoY, isoX + baseHw, isoY);
+            return;
+        }
+
+        // Smooth pop-in scale with subtle synthwave overshoot during reveal
+        float scale = 1f;
+        if (revealAnimProgress < 1f) {
+            float t = revealAnimProgress;
+            float inv = 1f - t;
+            // Ease-out back curve: starts at 0.28, overshoots briefly to ~1.05, settles at 1.0
+            float eased = 1f - inv * inv * inv + 0.16f * (float) Math.sin(t * Math.PI);
+            scale = 0.28f + 0.72f * Math.min(1.06f, eased);
+        }
+
+        float hw = baseHw * scale;
+        float hh = baseHh * scale;
         Color baseColor = currentType.getColor();
 
         // 1. Normal Floor: Subtle isometric checkerboard alternation
@@ -72,6 +147,7 @@ public class GridCell {
             }
             shapeRenderer.triangle(isoX, isoY + hh, isoX - hw, isoY, isoX + hw, isoY);
             shapeRenderer.triangle(isoX, isoY - hh, isoX - hw, isoY, isoX + hw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
             return;
         }
 
@@ -88,6 +164,7 @@ public class GridCell {
             shapeRenderer.setColor(1f, 0.35f, 0.40f, 1f);
             shapeRenderer.triangle(isoX, isoY + inHh, isoX - inHw, isoY, isoX + inHw, isoY);
             shapeRenderer.triangle(isoX, isoY - inHh, isoX - inHw, isoY, isoX + inHw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
             return;
         }
 
@@ -107,6 +184,7 @@ public class GridCell {
             }
             shapeRenderer.triangle(isoX, isoY + inHh, isoX - inHw, isoY, isoX + inHw, isoY);
             shapeRenderer.triangle(isoX, isoY - inHh, isoX - inHw, isoY, isoX + inHw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
             return;
         }
 
@@ -131,6 +209,7 @@ public class GridCell {
             }
             shapeRenderer.triangle(isoX, isoY + inHh, isoX - inHw, isoY, isoX + inHw, isoY);
             shapeRenderer.triangle(isoX, isoY - inHh, isoX - inHw, isoY, isoX + inHw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
             return;
         }
 
@@ -147,6 +226,7 @@ public class GridCell {
             shapeRenderer.setColor(0.65f, 0.92f, 1f, 1f);
             shapeRenderer.triangle(isoX, isoY + inHh, isoX - inHw, isoY, isoX + inHw, isoY);
             shapeRenderer.triangle(isoX, isoY - inHh, isoX - inHw, isoY, isoX + inHw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
             return;
         }
 
@@ -171,6 +251,7 @@ public class GridCell {
             shapeRenderer.setColor(1f, 1f, 1f, 1f);
             shapeRenderer.triangle(isoX, isoY + coreHh, isoX - coreHw, isoY, isoX + coreHw, isoY);
             shapeRenderer.triangle(isoX, isoY - coreHh, isoX - coreHw, isoY, isoX + coreHw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
             return;
         }
 
@@ -178,6 +259,31 @@ public class GridCell {
         shapeRenderer.setColor(baseColor);
         shapeRenderer.triangle(isoX, isoY + hh, isoX - hw, isoY, isoX + hw, isoY);
         shapeRenderer.triangle(isoX, isoY - hh, isoX - hw, isoY, isoX + hw, isoY);
+        renderSynthwaveRevealOverlay(shapeRenderer, hw, hh);
+    }
+
+    private void renderSynthwaveRevealOverlay(ShapeRenderer sr, float hw, float hh) {
+        if (synthwaveFlashTimer <= 0f) {
+            return;
+        }
+        float alpha = Math.min(1f, synthwaveFlashTimer / Math.max(0.05f, synthwaveFlashDuration));
+        boolean cyanAccent = ((col + row) % 2 == 0);
+        float r = cyanAccent ? 0.10f : 1.0f;
+        float g = cyanAccent ? 0.95f : 0.22f;
+        float b = cyanAccent ? 1.0f : 0.85f;
+
+        // Translucent neon fill pulse
+        sr.setColor(r, g, b, alpha * 0.34f);
+        sr.triangle(isoX, isoY + hh, isoX - hw, isoY, isoX + hw, isoY);
+        sr.triangle(isoX, isoY - hh, isoX - hw, isoY, isoX + hw, isoY);
+
+        // Bright synthwave diamond outline
+        float lineW = 1.6f + alpha * 1.4f;
+        sr.setColor(r, g, b, alpha * 0.95f);
+        sr.rectLine(isoX, isoY + hh, isoX + hw, isoY, lineW);
+        sr.rectLine(isoX + hw, isoY, isoX, isoY - hh, lineW);
+        sr.rectLine(isoX, isoY - hh, isoX - hw, isoY, lineW);
+        sr.rectLine(isoX - hw, isoY, isoX, isoY + hh, lineW);
     }
 
     public int getCol() {
