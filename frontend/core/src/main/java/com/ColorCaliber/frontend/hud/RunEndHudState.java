@@ -70,9 +70,28 @@ public class RunEndHudState implements HudState {
             batch,
             titleLayout,
             (GameManager.WORLD_WIDTH - titleLayout.width) * 0.5f,
-            GameManager.WORLD_HEIGHT * 0.59f
+            GameManager.WORLD_HEIGHT * 0.625f
         );
         titleFont.setColor(Color.WHITE);
+
+        // Draw empty heart row from All.png on Game Over
+        if (!victory) {
+            TextureRegion[] hearts = assets.getHeartRegions();
+            if (hearts != null && hearts.length > 0 && hearts[0] != null) {
+                TextureRegion emptyHeart = hearts[0];
+                int heartCount = 4;
+                float heartSize = 24f;
+                float heartGap = 8f;
+                float totalHeartsW = heartCount * heartSize + (heartCount - 1) * heartGap;
+                float heartStartX = (GameManager.WORLD_WIDTH - totalHeartsW) * 0.5f;
+                float heartY = GameManager.WORLD_HEIGHT * 0.525f;
+                batch.setColor(1f, 0.45f, 0.48f, overlayAlpha);
+                for (int i = 0; i < heartCount; i++) {
+                    batch.draw(emptyHeart, heartStartX + i * (heartSize + heartGap), heartY, heartSize, heartSize);
+                }
+                batch.setColor(Color.WHITE);
+            }
+        }
 
         String statsText = victory
             ? String.format("SCORE: %d  |  HIGH: %d  |  TIME: %.1fs", finalScore, highScore, elapsedTime)
@@ -96,7 +115,7 @@ public class RunEndHudState implements HudState {
             float iconH = diamondIcon.getRegionHeight() * iconScale;
             float totalW = iconW + 8f + diamondLayout.width;
             float startX = (GameManager.WORLD_WIDTH - totalW) * 0.5f;
-            float textY = GameManager.WORLD_HEIGHT * 0.445f;
+            float textY = GameManager.WORLD_HEIGHT * 0.440f;
             batch.setColor(1f, 1f, 1f, overlayAlpha);
             batch.draw(diamondIcon, startX, textY - iconH * 0.78f, iconW, iconH);
             batch.setColor(Color.WHITE);
@@ -106,19 +125,19 @@ public class RunEndHudState implements HudState {
                 batch,
                 diamondLayout,
                 (GameManager.WORLD_WIDTH - diamondLayout.width) * 0.5f,
-                GameManager.WORLD_HEIGHT * 0.445f
+                GameManager.WORLD_HEIGHT * 0.440f
             );
         }
         statsFont.setColor(Color.WHITE);
 
-        String prompt = victory ? "PRESS R TO PLAY AGAIN" : "PRESS R TO RESTART";
+        String prompt = victory ? "PRESS [R] TO PLAY AGAIN" : "PRESS [R] RESTART   |   [M] MAIN MENU";
         promptFont.setColor(1f, 1f, 1f, overlayAlpha);
         promptLayout.setText(promptFont, prompt);
         promptFont.draw(
             batch,
             promptLayout,
             (GameManager.WORLD_WIDTH - promptLayout.width) * 0.5f,
-            GameManager.WORLD_HEIGHT * 0.385f
+            GameManager.WORLD_HEIGHT * 0.365f
         );
         promptFont.setColor(Color.WHITE);
     }

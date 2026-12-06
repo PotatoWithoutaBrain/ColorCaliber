@@ -43,8 +43,13 @@ public class GameOverState implements GameState {
 
     @Override
     public void handleInput(Vector3 mouseWorldPos) {
-        if (stateTimer >= GAME_OVER_CARD_DELAY && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
-            gameManager.startNewGame();
+        if (stateTimer >= GAME_OVER_CARD_DELAY) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+                gameManager.startNewGame();
+            } else if (Gdx.input.isKeyJustPressed(Input.Keys.M)
+                    || Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                gameManager.getStateManager().setState(new MainMenuState(gameManager));
+            }
         }
     }
 
@@ -150,10 +155,10 @@ public class GameOverState implements GameState {
         shapeRenderer.setColor(0.08f, 0.01f, 0.03f, 0.42f * alpha);
         shapeRenderer.rect(0f, 0f, GameManager.WORLD_WIDTH, GameManager.WORLD_HEIGHT);
 
-        float cardW = 580f;
-        float cardH = 240f;
+        float cardW = 620f;
+        float cardH = 285f;
         float cardX = (GameManager.WORLD_WIDTH - cardW) * 0.5f;
-        float cardY = GameManager.WORLD_HEIGHT * 0.33f;
+        float cardY = GameManager.WORLD_HEIGHT * 0.30f;
         shapeRenderer.setColor(0.06f, 0.02f, 0.08f, 0.80f * alpha);
         shapeRenderer.rect(cardX, cardY, cardW, cardH);
         shapeRenderer.setColor(1f, 0.16f, 0.28f, 0.85f * alpha);

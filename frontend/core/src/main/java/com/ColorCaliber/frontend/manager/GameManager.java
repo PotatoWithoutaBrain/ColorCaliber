@@ -9,6 +9,7 @@ import com.ColorCaliber.frontend.hud.HudEventListener;
 import com.ColorCaliber.frontend.hud.HudFacade;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.pool.EnemyPool;
+import com.ColorCaliber.frontend.state.EndingCutsceneState;
 import com.ColorCaliber.frontend.state.GameOverState;
 import com.ColorCaliber.frontend.state.GameStateManager;
 import com.ColorCaliber.frontend.state.PlayingState;
@@ -439,7 +440,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         }
 
         gridArena.getDotMatrixWalls().triggerVictory();
-        stateManager.setState(new VictoryState(this));
+        stateManager.setState(new EndingCutsceneState(this));
     }
 
     public void onPlayerDeath() {

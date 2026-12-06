@@ -1,6 +1,7 @@
 package com.ColorCaliber.frontend.state;
 
 import com.ColorCaliber.frontend.OnlineMain;
+import com.ColorCaliber.frontend.manager.AssetManager;
 import com.ColorCaliber.frontend.manager.GameManager;
 import com.ColorCaliber.frontend.service.BackendService;
 import com.badlogic.gdx.Gdx;
@@ -9,6 +10,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 
@@ -168,83 +170,119 @@ public class OnlineResultState implements GameState {
 
     @Override
     public void renderUiSprites(SpriteBatch batch, BitmapFont font, GlyphLayout layout) {
+        AssetManager assets = AssetManager.getInstance();
+        BitmapFont titleFont = assets.getHudTitleFont();
+        BitmapFont bodyFont = assets.getHudCounterFont();
+        BitmapFont smallFont = assets.getHudSmallFont();
+        BitmapFont promptFont = assets.getHudBannerSubFont();
+
         float cardW = 760f;
         float cardH = 470f;
         float cardX = (GameManager.WORLD_WIDTH - cardW) * 0.5f;
         float cardY = (GameManager.WORLD_HEIGHT - cardH) * 0.5f;
 
         // Title
-        font.getData().setScale(2.7f);
-        font.setColor(victory ? new Color(0.20f, 0.98f, 0.78f, 1f) : new Color(1.0f, 0.24f, 0.42f, 1f));
+        titleFont.setColor(victory ? new Color(0.20f, 0.98f, 0.78f, 1f) : new Color(1.0f, 0.24f, 0.42f, 1f));
         String title = victory ? "VICTORY!" : "GAME OVER";
-        layout.setText(font, title);
-        font.draw(batch, title, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + cardH - 30f);
+        layout.setText(titleFont, title);
+        titleFont.draw(batch, title, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + cardH - 28f);
+        titleFont.setColor(Color.WHITE);
+
+        // Empty heart UI icons from All.png on Game Over
+        if (!victory) {
+            TextureRegion[] hearts = assets.getHeartRegions();
+            if (hearts != null && hearts.length > 0 && hearts[0] != null) {
+                TextureRegion emptyHeart = hearts[0];
+                int heartCount = 4;
+                float heartSize = 20f;
+                float heartGap = 6f;
+                float totalHeartsW = heartCount * heartSize + (heartCount - 1) * heartGap;
+                float heartStartX = (GameManager.WORLD_WIDTH - totalHeartsW) * 0.5f;
+                float heartY = cardY + cardH - 98f;
+                batch.setColor(1f, 0.45f, 0.48f, 1f);
+                for (int i = 0; i < heartCount; i++) {
+                    batch.draw(emptyHeart, heartStartX + i * (heartSize + heartGap), heartY, heartSize, heartSize);
+                }
+                batch.setColor(Color.WHITE);
+            }
+        }
 
         // Run summary
         String weaponName = gameManager.getPlayer().getWeapon() != null
             ? gameManager.getPlayer().getWeapon().getName()
             : "Straight Blaster";
 
-        font.getData().setScale(1.15f);
-        font.setColor(Color.WHITE);
-        String stats = String.format(Locale.US, "Time: %.2fs  |  Score: %d  |  Round: %d/%d  |  Weapon: %s",
+        smallFont.setColor(Color.WHITE);
+        String stats = String.format(Locale.US, "TIME: %.1fs  |  SCORE: %d  |  ROUND: %d/%d  |  %s",
             gameManager.getElapsedTime(),
             gameManager.getFinalScore(),
             gameManager.getCurrentRound(),
             GameManager.MAX_ROUNDS,
             weaponName);
-        layout.setText(font, stats);
-        font.draw(batch, stats, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + cardH - 105f);
+        layout.setText(smallFont, stats);
+        smallFont.draw(batch, stats, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + cardH - 114f);
 
-        // Cloud sync pill
-        font.getData().setScale(1.0f);
-        font.setColor(0.25f, 0.95f, 1.0f, 0.95f);
-        layout.setText(font, syncStatus);
-        font.draw(batch, syncStatus, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + cardH - 140f);
+        // Diamonds + Cloud sync status
+        String diamondAndSync = gameManager.getGlobalDiamonds() + "   |   " + syncStatus;
+        smallFont.setColor(0.25f, 0.95f, 1.0f, 0.95f);
+        layout.setText(smallFont, diamondAndSync);
+        TextureRegion diamondIcon = assets.getBlueDiamondRegion();
+        float syncY = cardY + cardH - 144f;
+        if (diamondIcon != null) {
+            float iconW = diamondIcon.getRegionWidth() * 0.85f;
+            float iconH = diamondIcon.getRegionHeight() * 0.85f;
+            float totalW = iconW + 6f + layout.width;
+            float startX = (GameManager.WORLD_WIDTH - totalW) * 0.5f;
+            batch.setColor(Color.WHITE);
+            batch.draw(diamondIcon, startX, syncY - iconH * 0.78f, iconW, iconH);
+            smallFont.draw(batch, diamondAndSync, startX + iconW + 6f, syncY);
+        } else {
+            smallFont.draw(batch, diamondAndSync, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, syncY);
+        }
+        smallFont.setColor(Color.WHITE);
 
         // Leaderboard section
-        font.getData().setScale(1.25f);
-        font.setColor(1.0f, 0.85f, 0.30f, 1f);
+        bodyFont.setColor(1.0f, 0.85f, 0.30f, 1f);
         String lbHeader = fastestTab
-            ? "TOP 5 FASTEST CLEARS  ([TAB] Top Score)"
-            : "TOP 5 HIGH SCORES  ([TAB] Fastest Clear)";
-        font.draw(batch, lbHeader, cardX + 40f, cardY + 266f);
+            ? "TOP 5 FASTEST CLEARS  ([TAB] TOP SCORE)"
+            : "TOP 5 HIGH SCORES  ([TAB] FASTEST)";
+        bodyFont.draw(batch, lbHeader, cardX + 40f, cardY + 266f);
+        bodyFont.setColor(Color.WHITE);
 
-        float rowY = cardY + 228f;
+        float rowY = cardY + 226f;
         if (leaderboard.isEmpty()) {
-            font.getData().setScale(1.05f);
-            font.setColor(0.75f, 0.70f, 0.88f, 0.9f);
-            font.draw(batch, leaderboardStatus, cardX + 40f, rowY);
+            smallFont.setColor(0.75f, 0.70f, 0.88f, 0.9f);
+            smallFont.draw(batch, leaderboardStatus, cardX + 40f, rowY);
+            smallFont.setColor(Color.WHITE);
         } else {
-            font.getData().setScale(1.05f);
             int maxRows = Math.min(5, leaderboard.size());
             for (int i = 0; i < maxRows; i++) {
                 BackendService.LeaderboardEntry e = leaderboard.get(i);
                 if (i == 0) {
-                    font.setColor(1.0f, 0.88f, 0.30f, 1f);
+                    smallFont.setColor(1.0f, 0.88f, 0.30f, 1f);
                 } else if (i == 1) {
-                    font.setColor(0.35f, 0.96f, 1.0f, 1f);
+                    smallFont.setColor(0.35f, 0.96f, 1.0f, 1f);
                 } else if (i == 2) {
-                    font.setColor(1.0f, 0.45f, 0.85f, 1f);
+                    smallFont.setColor(1.0f, 0.45f, 0.85f, 1f);
                 } else {
-                    font.setColor(0.92f, 0.90f, 0.98f, 0.92f);
+                    smallFont.setColor(0.92f, 0.90f, 0.98f, 0.92f);
                 }
-                String line = String.format(Locale.US, "#%d   %-16s   %6d pts   %6.2fs   [%s]",
+                String line = String.format(Locale.US, "#%d   %-16s   %6d PTS   %6.2fs   [%s]",
                     i + 1,
                     trimName(e.username, 16),
                     e.score,
                     e.completionTime,
                     e.weaponCode);
-                font.draw(batch, line, cardX + 44f, rowY - i * 32f);
+                smallFont.draw(batch, line, cardX + 44f, rowY - i * 32f);
             }
+            smallFont.setColor(Color.WHITE);
         }
 
         // Action prompts
-        font.getData().setScale(1.2f);
-        font.setColor(Color.WHITE);
-        String actions = "[R] Play Again    |    [M] Main Menu";
-        layout.setText(font, actions);
-        font.draw(batch, actions, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + 44f);
+        promptFont.setColor(Color.WHITE);
+        String actions = "[R] PLAY AGAIN    |    [M] MAIN MENU";
+        layout.setText(promptFont, actions);
+        promptFont.draw(batch, actions, (GameManager.WORLD_WIDTH - layout.width) * 0.5f, cardY + 46f);
     }
 
     private static String trimName(String name, int maxLen) {
