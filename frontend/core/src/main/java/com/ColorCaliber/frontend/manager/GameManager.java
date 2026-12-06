@@ -294,6 +294,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     @Override
     public void onBlueGridCollected() {
         blueGridPoints++;
+        AudioManager.getInstance().playBluePointCollectSound();
 
         if (!player.isWeaponUpgraded() && blueGridPoints >= WEAPON_UPGRADE_THRESHOLD) {
             weaponChoiceAvailable = true;
@@ -312,7 +313,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.diamondsCollected = collectedCount;
         this.globalDiamonds++;
         this.score += 100;
-        AudioManager.getInstance().playUpgradeSound();
+        AudioManager.getInstance().playBluePointCollectSound();
 
         hudListener.onDiamondsChanged(globalDiamonds);
         hudListener.onScoreChanged(score);

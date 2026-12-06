@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend.state.boss;
 
 import com.ColorCaliber.frontend.entity.Enemy;
 import com.ColorCaliber.frontend.entity.Player;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 
@@ -42,12 +43,14 @@ public class BossPhaseOneState implements BossPhaseState {
         attackTimer -= delta;
         if (attackTimer <= 0f) {
             attackSequencer.execute(boss, player, bulletPool, arenaWidth, arenaHeight);
+            AudioManager.getInstance().playBossShootSound();
             attackTimer = ATTACK_INTERVAL;
         }
 
         rippleTimer -= delta;
         if (rippleTimer <= 0f) {
             new TriggerWaterDropletRippleCommand(9, 9).execute(gameManager);
+            AudioManager.getInstance().playBossRippleSound();
             rippleTimer = RIPPLE_INTERVAL;
         }
     }

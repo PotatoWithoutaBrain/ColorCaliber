@@ -3,6 +3,7 @@ package com.ColorCaliber.frontend.entity;
 import com.ColorCaliber.frontend.animation.EnemySpriteAnimation;
 import com.ColorCaliber.frontend.animation.EnemySpriteAnimation.AnimState;
 import com.ColorCaliber.frontend.animation.EnemySpriteAnimation.SpriteProfile;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.pool.Poolable;
@@ -543,6 +544,7 @@ public class Enemy extends Entity implements Poolable {
                 laserPhase = LaserPhase.AIMING;
                 laserTimer = LASER_AIM_DURATION;
                 laserDealtDamage = false;
+                AudioManager.getInstance().playEnemy3ChargeSound();
                 if (spriteAnimation != null) {
                     spriteAnimation.setFacingFromVector(MathUtils.cos(laserAngleRad), MathUtils.sin(laserAngleRad));
                     spriteAnimation.playState(AnimState.SHOOTING);
@@ -558,6 +560,7 @@ public class Enemy extends Entity implements Poolable {
                 laserPhase = LaserPhase.FIRING;
                 laserTimer = LASER_FIRE_DURATION;
                 laserDealtDamage = false;
+                AudioManager.getInstance().playEnemy3LaserSound();
                 if (spriteAnimation != null) {
                     spriteAnimation.playState(AnimState.SHOOTING);
                 }
@@ -604,6 +607,7 @@ public class Enemy extends Entity implements Poolable {
     }
 
     private void fireCircularPattern(BulletPool bulletPool) {
+        AudioManager.getInstance().playEnemy2CircleSound();
         float cx = getCenterX();
         float cy = getCenterY();
         float angleStep = MathUtils.PI2 / CIRCLE_BULLET_COUNT;
@@ -616,6 +620,7 @@ public class Enemy extends Entity implements Poolable {
     }
 
     private void fireAimedBurstVolley(Player player, BulletPool bulletPool, int burstIndex) {
+        AudioManager.getInstance().playEnemy2BurstSound();
         float cx = getCenterX();
         float cy = getCenterY();
         float baseAngle = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
@@ -633,6 +638,7 @@ public class Enemy extends Entity implements Poolable {
     }
 
     private void fireOmnidroidPattern(Player player, BulletPool bulletPool) {
+        AudioManager.getInstance().playEnemy4ShootSound();
         float cx = getCenterX();
         float cy = getCenterY();
         float baseAngle = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
@@ -697,6 +703,7 @@ public class Enemy extends Entity implements Poolable {
         } else if (type == EnemyType.BOSS) {
             fireBossPattern(player, bulletPool);
         } else {
+            AudioManager.getInstance().playEnemy1ShootSound();
             float cx = getCenterX();
             float cy = getCenterY();
             float angleToPlayer = MathUtils.atan2(player.getCenterY() - cy, player.getCenterX() - cx);
@@ -715,6 +722,7 @@ public class Enemy extends Entity implements Poolable {
                 lives--;
                 secondPhaseTransitioning = true;
                 hitFlashTimer = 0f;
+                AudioManager.getInstance().playEnemy4Phase2Sound();
                 if (spriteAnimation != null && spriteAnimation.hasDedicatedState(AnimState.SECOND_PHASE)) {
                     spriteAnimation.playState(AnimState.SECOND_PHASE);
                 } else {
@@ -724,6 +732,7 @@ public class Enemy extends Entity implements Poolable {
             }
 
             lives = 0;
+            AudioManager.getInstance().playEnemyDeathSound();
             if (usesSprite()) {
                 dying = true;
                 hitFlashTimer = 0f;
@@ -731,6 +740,8 @@ public class Enemy extends Entity implements Poolable {
             } else {
                 active = false;
             }
+        } else {
+            AudioManager.getInstance().playEnemyHitSound();
         }
     }
 

@@ -3,6 +3,7 @@ package com.ColorCaliber.frontend.entity;
 import com.ColorCaliber.frontend.animation.DirectionalAnimation;
 import com.ColorCaliber.frontend.hud.HudEventListener;
 import com.ColorCaliber.frontend.manager.AssetManager;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.weapon.ShotgunWeapon;
 import com.ColorCaliber.frontend.weapon.SimpleWeapon;
@@ -321,6 +322,7 @@ public class Player extends Entity implements Disposable {
             trailY[i] = y;
             trailAlpha[i] = 0f;
         }
+        AudioManager.getInstance().playDodgeRollSound();
     }
 
     public void startJump(int tiles) {
@@ -436,6 +438,8 @@ public class Player extends Entity implements Disposable {
         hitFlashTimer = 0.15f;
         if (hp <= 0f) {
             hp = 0f;
+        } else {
+            AudioManager.getInstance().playPlayerHurtSound();
         }
         notifyLivesIfChanged();
     }
