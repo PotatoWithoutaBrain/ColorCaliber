@@ -5,6 +5,40 @@ Please track your progress here so that your contributions are clear
 Add an entry when you changed something ya, don't forget the date
 Lock in
 
+## \[06-12-2026\] - Joses - Intro Cutscene Playback & Gameplay Sound Effects
+
+### Added
+
+* Added `gdx-video` (`1.3.4`) dependencies (`com.badlogicgames.gdx-video:gdx-video` and `gdx-video-lwjgl3`) in `frontend/gradle.properties`, `frontend/core/build.gradle`, and `frontend/lwjgl3/build.gradle` for native WebM video playback with audio.
+* Implemented 1280x720 intro cutscene playback in `IntroCutsceneState` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/IntroCutsceneState.java`) loading `frontend/assets/cutscene.webm` via `VideoPlayerCreator`, with a `0.3s` skip-input guard, `[SPACE]` / `[ESC]` / `[ENTER]` / click-to-skip support, graceful fallback to gameplay if the file is missing or fails, and native resource disposal in `exit()`.
+* Added gameplay WAV sound effects under `frontend/assets/sounds/` (`shoot.wav`, `dodge_roll.wav`, `enemy_death.wav`, `pickup.wav`, `player_hurt.wav`, `upgrade.wav`).
+* Added pitch-shifted playback (`playSound(..., pitch)`) and automatic fallback helpers (`playSoundWithFallback`) in `AudioManager` (`frontend/core/src/main/java/com/ColorCaliber/frontend/manager/AudioManager.java`) for all 4 enemy types and the Boss (using dedicated `.wav` files if present, or pitch-shifted existing SFX otherwise):
+  * Enemy 1 (`SHOOTER`): `playEnemy1ShootSound()`
+  * Enemy 2 (`ENEMY_TYPE_2`): `playEnemy2CircleSound()`, `playEnemy2BurstSound()`
+  * Enemy 3 (`ENEMY_TYPE_3`): `playEnemy3ChargeSound()`, `playEnemy3LaserSound()`
+  * Enemy 4 (`OMNIDROID`): `playEnemy4ShootSound()`, `playEnemy4Phase2Sound()`
+  * Boss (`TUNG_TUNG_SAHUR`): `playBossShootSound()`, `playBossRippleSound()`, `playBossEnrageSound()`
+  * Player death fallback in `playPlayerDeathSound()` using pitch-shifted `player_hurt.wav`.
+
+### Changed
+
+* Wired weapon firing SFX (`playShootSound()`) into `SimpleWeapon`, `ShotgunWeapon`, and `SmgWeapon` (`frontend/core/src/main/java/com/ColorCaliber/frontend/weapon/`).
+* Wired dodge roll (`playDodgeRollSound()`) and hurt (`playPlayerHurtSound()`) SFX into `Player` (`frontend/core/src/main/java/com/ColorCaliber/frontend/entity/Player.java`).
+* Wired enemy hit, death, attack, laser charge/fire, and Omnidroid Phase 2 SFX into `Enemy` (`frontend/core/src/main/java/com/ColorCaliber/frontend/entity/Enemy.java`).
+* Wired Boss volley, floor ripple, and Phase 2 enrage SFX into `BossPhaseOneState` and `BossPhaseTwoEnragedState` (`frontend/core/src/main/java/com/ColorCaliber/frontend/state/boss/`).
+* Updated `GameManager` (`frontend/core/src/main/java/com/ColorCaliber/frontend/manager/GameManager.java`) so blue-grid and diamond pickups play `playBluePointCollectSound()` (`pickup.wav`) while keeping `playUpgradeSound()` for upgrades/purchases, round clears, and victory.
+* Updated `Main.dispose()` (`frontend/core/src/main/java/com/ColorCaliber/frontend/Main.java`) to call `stateManager.setState(null)` so closing the game mid-cutscene cleanly disposes the active `VideoPlayer`.
+
+### Fixed
+
+* Fixed `NoSuchMethodError` (`RawMusic.setup(int, int)`) on libGDX `1.14.2` by upgrading `gdx-video` from `1.3.3` to `1.3.4` and broadening the cutscene fallback catch block to `Throwable`.
+* Fixed silent SFX playback by converting all `frontend/assets/sounds/*.wav` files from 24-bit 96 kHz PCM (unsupported by libGDX) to 16-bit 44.1 kHz PCM.
+* Normalized `cutscene.webm` audio loudness with `ffmpeg` (`loudnorm`) so cutscene volume matches gameplay.
+
+### Removed
+
+* -
+
 ## \[04-12-2026\] - Sheva - Frontend Online Integration & Synthwave Backend Dashboard
 
 ### Added
