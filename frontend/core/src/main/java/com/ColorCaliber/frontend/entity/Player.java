@@ -3,6 +3,7 @@ package com.ColorCaliber.frontend.entity;
 import com.ColorCaliber.frontend.animation.DirectionalAnimation;
 import com.ColorCaliber.frontend.hud.HudEventListener;
 import com.ColorCaliber.frontend.manager.AssetManager;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.ColorCaliber.frontend.state.tutorial.TutorialEventListener;
 import com.ColorCaliber.frontend.weapon.ShotgunWeapon;
@@ -79,6 +80,7 @@ public class Player extends Entity implements Disposable {
 
     private Weapon weapon;
     private boolean weaponUpgraded;
+    private boolean dotUpgradeOwned;
 
     private HudEventListener hudListener;
     private TutorialEventListener tutorialListener;
@@ -98,7 +100,7 @@ public class Player extends Entity implements Disposable {
         super(startX, startY, DEFAULT_SIZE, DEFAULT_SIZE, new Color(0.2f, 0.9f, 0.35f, 1f));
         this.arenaWidth = arenaWidth;
         this.arenaHeight = arenaHeight;
-        this.maxHp = 10f;
+        this.maxHp = MAX_LIVES;
         this.hp = maxHp;
         this.speedMultiplier = 1f;
         this.aimAngleRad = MathUtils.PI * 0.5f; // facing straight up by default
@@ -106,6 +108,7 @@ public class Player extends Entity implements Disposable {
         this.targetY = startY + 100f;
         this.weapon = new SimpleWeapon();
         this.weaponUpgraded = false;
+        this.dotUpgradeOwned = false;
 
         initAnimation();
     }
@@ -141,6 +144,7 @@ public class Player extends Entity implements Disposable {
         this.targetY = startY + 100f;
         this.weapon = new SimpleWeapon();
         this.weaponUpgraded = false;
+        this.dotUpgradeOwned = false;
 
         this.isDodgeRolling = false;
         this.rollTimer = 0f;
@@ -200,6 +204,26 @@ public class Player extends Entity implements Disposable {
             return 0;
         }
         return MathUtils.clamp((int) Math.ceil((hp / maxHp) * MAX_LIVES), 0, MAX_LIVES);
+    }
+
+    /**
+     * Restores half a heart (1 life unit), clamped to MAX_LIVES, and notifies the HUD.
+     */
+    public void restoreHalfHeart() {
+        this.hp = Math.min(maxHp, this.hp + 1f);
+        notifyLivesIfChanged();
+    }
+
+    /**
+     * Sets Tian's exact life count in half-heart units (0..MAX_LIVES) and notifies the HUD.
+     */
+    public void setLives(int lives) {
+        int clamped = MathUtils.clamp(lives, 0, MAX_LIVES);
+        this.hp = clamped;
+        this.lastNotifiedLives = clamped;
+        if (hudListener != null) {
+            hudListener.onLivesChanged(clamped, MAX_LIVES);
+        }
     }
 
     public float getDodgeChargeRatio() {
@@ -350,6 +374,7 @@ public class Player extends Entity implements Disposable {
             trailY[i] = y;
             trailAlpha[i] = 0f;
         }
+        AudioManager.getInstance().playDodgeRollSound();
         if (tutorialListener != null) {
             tutorialListener.onPlayerDashed();
         }
@@ -481,6 +506,8 @@ public class Player extends Entity implements Disposable {
         hitFlashTimer = 0.15f;
         if (hp <= 0f) {
             hp = 0f;
+        } else {
+            AudioManager.getInstance().playPlayerHurtSound();
         }
         notifyLivesIfChanged();
     }
@@ -502,6 +529,7 @@ public class Player extends Entity implements Disposable {
     public void chooseSimpleWeapon() {
         this.weapon = new SimpleWeapon();
         this.weaponUpgraded = false;
+        this.dotUpgradeOwned = false;
         if (hudListener != null) {
             hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
         }
@@ -512,6 +540,7 @@ public class Player extends Entity implements Disposable {
 
     public void chooseShotgun() {
         this.weapon = new ShotgunWeapon();
+        this.weapon.setDotUpgraded(this.dotUpgradeOwned);
         this.weaponUpgraded = true;
         if (hudListener != null) {
             hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
@@ -523,6 +552,7 @@ public class Player extends Entity implements Disposable {
 
     public void chooseSmg() {
         this.weapon = new SmgWeapon();
+        this.weapon.setDotUpgraded(this.dotUpgradeOwned);
         this.weaponUpgraded = true;
         if (hudListener != null) {
             hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
@@ -530,6 +560,20 @@ public class Player extends Entity implements Disposable {
         if (tutorialListener != null) {
             tutorialListener.onWeaponSwitched(getWeaponDisplayName());
         }
+    }
+
+    public void unlockDotUpgrade() {
+        this.dotUpgradeOwned = true;
+        if (this.weapon instanceof ShotgunWeapon || this.weapon instanceof SmgWeapon) {
+            this.weapon.setDotUpgraded(true);
+        }
+        if (hudListener != null) {
+            hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+        }
+    }
+
+    public boolean isDotUpgradeOwned() {
+        return dotUpgradeOwned;
     }
 
     public void upgradeCurrentWeaponLevel() {

@@ -13,6 +13,8 @@ import java.util.List;
  */
 public class WaveManager {
 
+    public static final float NEXT_WAVE_OVERDRIVE_SECONDS = 20.0f;
+
     private final GameManager gameManager;
     private WaveState currentState;
     private int roundNumber;
@@ -59,7 +61,7 @@ public class WaveManager {
         if (!(currentState instanceof WaveOneState)) {
             currentState = new WaveOneState();
         }
-        return WaveOneState.createSpawnSpecs();
+        return WaveOneState.createSpawnSpecsForRound(roundNumber);
     }
 
     public void setState(WaveState newState) {

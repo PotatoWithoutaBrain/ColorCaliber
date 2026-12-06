@@ -56,7 +56,7 @@ public class Enemy extends Entity implements Poolable {
     private static final float LASER_FIRE_DURATION = 0.35f;
     private static final float LASER_LENGTH = 1400f;
     private static final float LASER_HALF_WIDTH = 14f;
-    private static final float LASER_DAMAGE = 1f;
+    private static final float LASER_DAMAGE = 3f; // 1.5 hearts (3 half-heart units)
 
     private EnemyType type;
     private float hp;
@@ -78,6 +78,7 @@ public class Enemy extends Entity implements Poolable {
     private EnemyEntranceState entranceState;
     private float dropOffsetY;
     private BossPhaseState bossPhaseState;
+    private final DoTDebuffComponent dotDebuff = new DoTDebuffComponent();
 
     private EnemySpriteAnimation spriteAnimation;
     private float spriteRenderSize = BASE_SPRITE_SIZE;
@@ -113,6 +114,7 @@ public class Enemy extends Entity implements Poolable {
         this.taunting = false;
         this.entranceState = null;
         this.dropOffsetY = 0f;
+        this.dotDebuff.reset();
         this.bossPhaseState = (type == EnemyType.BOSS) ? new BossPhaseOneState() : null;
         if (this.bossPhaseState != null) {
             this.bossPhaseState.enter(this);
@@ -173,11 +175,11 @@ public class Enemy extends Entity implements Poolable {
             this.shootInterval = 2.1f;
             this.color.set(0.45f, 0.48f, 0.55f, 1f);
         } else if (type == EnemyType.BOSS) {
-            // Level 5 Boss (Tung Tung Sahur placeholder)
+            // Level 5 Boss (Iron Man Phase 1 / Hulkbuster Phase 2)
             this.width = 96f;
             this.height = 96f;
             this.spriteRenderSize = BOSS_SPRITE_SIZE;
-            this.maxHp = 1600f;
+            this.maxHp = 4800f;
             this.speed = 92f;
             this.shootInterval = 1.45f;
             this.color.set(0.76f, 0.45f, 0.18f, 1f);
@@ -207,7 +209,7 @@ public class Enemy extends Entity implements Poolable {
             case OMNIDROID:
                 return SpriteProfile.OMNIDROID;
             case BOSS:
-                return SpriteProfile.TUNG_TUNG_SAHUR;
+                return SpriteProfile.IRON_MAN_BOSS;
             default:
                 return null;
         }
@@ -236,6 +238,11 @@ public class Enemy extends Entity implements Poolable {
 
         if (hitFlashTimer > 0f) {
             hitFlashTimer -= delta;
+        }
+
+        dotDebuff.update(delta, this);
+        if (!active || dying) {
+            return;
         }
 
         if (entranceState != null) {
@@ -270,11 +277,14 @@ public class Enemy extends Entity implements Poolable {
             && spriteAnimation.getState() == AnimState.SHOOTING
             && spriteAnimation.hasDedicatedState(AnimState.SHOOTING);
         boolean isLaserLocked = (type == EnemyType.ENEMY_TYPE_3 && laserPhase == LaserPhase.FIRING);
+        boolean isBossPhase2 = (type == EnemyType.BOSS && phase >= 2);
+        boolean isBossSpecial = (type == EnemyType.BOSS && hasAnimatedSprite
+            && (spriteAnimation.getState() == AnimState.ALT_SHOOTING || spriteAnimation.getState() == AnimState.SPECIAL_ACTION));
 
         float lastMoveX = 0f;
         float lastMoveY = 0f;
 
-        if (!isLaserLocked && !isAnimatedShooting && dist > 0.001f) {
+        if (!isLaserLocked && !isAnimatedShooting && !isBossPhase2 && !isBossSpecial && dist > 0.001f) {
             float dirX = dx / dist;
             float dirY = dy / dist;
             float perpX = -dirY * strafeDir;
@@ -316,13 +326,12 @@ public class Enemy extends Entity implements Poolable {
                 speed = 115f;
                 bossPhaseState.enter(this);
             }
-            if (hasAnimatedSprite) {
+            if (hasAnimatedSprite && bossPhaseState.getPhaseNumber() == 1 && spriteAnimation.getState() == AnimState.RUNNING) {
                 if (Math.abs(lastMoveX) > 0.001f || Math.abs(lastMoveY) > 0.001f) {
                     spriteAnimation.setFacingFromVector(lastMoveX, lastMoveY);
                 } else {
                     spriteAnimation.setFacingFromVector(dx, dy);
                 }
-                spriteAnimation.update(delta);
             }
             bossPhaseState.update(this, delta, player, bulletPool, arenaWidth, arenaHeight, GameManager.getInstance());
         } else if (type == EnemyType.ENEMY_TYPE_3) {
@@ -712,6 +721,17 @@ public class Enemy extends Entity implements Poolable {
         }
     }
 
+    public void applyDoT(float dps, float durationSeconds) {
+        if (!active || isInvulnerable()) {
+            return;
+        }
+        dotDebuff.apply(dps, durationSeconds);
+    }
+
+    public void applyDoTDamage(float damage) {
+        takeDamage(damage);
+    }
+
     public void takeDamage(float damage) {
         if (!active || isInvulnerable()) return;
         hp -= damage;
@@ -783,6 +803,7 @@ public class Enemy extends Entity implements Poolable {
         float drawY = y + dropOffsetY - (drawH * 0.06f);
         spriteAnimation.draw(batch, drawX, drawY, drawW, drawH);
         batch.setColor(Color.WHITE);
+        dotDebuff.renderPopups(batch);
     }
 
     @Override
@@ -806,6 +827,14 @@ public class Enemy extends Entity implements Poolable {
                 shapeRenderer.setColor(1f, 0.96f, 0.72f, 1f);
                 shapeRenderer.rectLine(startX, startY, endX, endY, LASER_HALF_WIDTH * 0.8f);
             }
+        }
+
+        if (type == EnemyType.BOSS && bossPhaseState != null && !dying && !taunting) {
+            bossPhaseState.renderBeam(this, shapeRenderer);
+        }
+
+        if (!dying) {
+            dotDebuff.renderEmbers(shapeRenderer);
         }
 
         if (usesSprite()) {
@@ -904,6 +933,7 @@ public class Enemy extends Entity implements Poolable {
         this.entranceState = null;
         this.dropOffsetY = 0f;
         this.bossPhaseState = null;
+        this.dotDebuff.reset();
         this.attackFiredThisAnim = false;
         this.burstShotsFired = 0;
         this.nextShotIsCircular = false;
@@ -933,5 +963,13 @@ public class Enemy extends Entity implements Poolable {
 
     public EnemyType getType() {
         return type;
+    }
+
+    public float getHp() {
+        return hp;
+    }
+
+    public float getMaxHp() {
+        return maxHp;
     }
 }

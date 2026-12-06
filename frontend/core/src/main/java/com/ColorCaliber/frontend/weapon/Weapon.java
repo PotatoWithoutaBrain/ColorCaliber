@@ -13,6 +13,7 @@ public abstract class Weapon {
     protected float baseDamage;
     protected float bulletSpeed;
     protected int level;
+    protected boolean dotUpgraded;
 
     public Weapon(String name, float fireDelay, float baseDamage, float bulletSpeed) {
         this.name = name;
@@ -21,6 +22,7 @@ public abstract class Weapon {
         this.bulletSpeed = bulletSpeed;
         this.cooldownTimer = 0f;
         this.level = 1;
+        this.dotUpgraded = false;
     }
 
     public void update(float delta) {
@@ -69,5 +71,13 @@ public abstract class Weapon {
 
     public float getCooldownTimer() {
         return cooldownTimer;
+    }
+
+    public boolean isDotUpgraded() {
+        return dotUpgraded;
+    }
+
+    public void setDotUpgraded(boolean dotUpgraded) {
+        this.dotUpgraded = dotUpgraded;
     }
 }

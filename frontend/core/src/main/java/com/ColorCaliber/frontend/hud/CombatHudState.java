@@ -16,6 +16,7 @@ public class CombatHudState implements HudState {
     private final GlyphLayout shopLayout = new GlyphLayout();
     private final GlyphLayout hintLayout = new GlyphLayout();
     private final GlyphLayout skipLayout = new GlyphLayout();
+    private final GlyphLayout nextWaveLayout = new GlyphLayout();
 
     @Override
     public void enter(HudFacade context) {
@@ -30,9 +31,28 @@ public class CombatHudState implements HudState {
     @Override
     public void render(HudFacade context, SpriteBatch batch) {
         context.getCombatHudGroup().render(batch);
+        renderNextWaveOverdriveTimer(context, batch);
         renderTutorialObjectiveHint(context, batch);
         renderShopPrompt(context, batch);
         context.getDialogueBoxWidget().render(batch);
+    }
+
+    protected void renderNextWaveOverdriveTimer(HudFacade context, SpriteBatch batch) {
+        String text = context.getNextWaveTimerText();
+        if (text == null || text.isEmpty() || context.getDialogueBoxWidget().isVisible()) {
+            return;
+        }
+        BitmapFont font = AssetManager.getInstance().getHudCounterFont();
+        if (font == null) {
+            return;
+        }
+        nextWaveLayout.setText(font, text);
+        float textX = (GameManager.WORLD_WIDTH - nextWaveLayout.width) * 0.5f;
+        float textY = GameManager.WORLD_HEIGHT - 24f;
+        // Retro orange top-middle overdrive timer
+        font.setColor(1.0f, 0.56f, 0.12f, 1.0f);
+        font.draw(batch, nextWaveLayout, textX, textY);
+        font.setColor(Color.WHITE);
     }
 
     protected void renderTutorialObjectiveHint(HudFacade context, SpriteBatch batch) {

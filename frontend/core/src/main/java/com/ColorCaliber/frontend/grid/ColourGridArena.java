@@ -65,6 +65,8 @@ public class ColourGridArena implements BeatListener {
     private final float arenaHeight;
     private final GridCell[][] cells;
     private final DotMatrixWalls dotMatrixWalls;
+    private final TealLifeTileSpawner tealLifeTileSpawner;
+    private final SafeZoneUpdateSystem safeZoneUpdateSystem;
     private final List<FallingRedAttack> fallingRedAttacks;
     private final List<BossWaterRipple> bossWaterRipples;
 
@@ -152,6 +154,8 @@ public class ColourGridArena implements BeatListener {
         }
 
         this.dotMatrixWalls = new DotMatrixWalls(cols, rows, originX, originY, TILE_WIDTH, TILE_HEIGHT);
+        this.tealLifeTileSpawner = new TealLifeTileSpawner();
+        this.safeZoneUpdateSystem = new SafeZoneUpdateSystem();
         this.fallingRedAttacks = new ArrayList<FallingRedAttack>();
         this.bossWaterRipples = new ArrayList<BossWaterRipple>();
         this.activeDiamondCells = new ArrayList<GridCell>();
@@ -175,7 +179,11 @@ public class ColourGridArena implements BeatListener {
     }
 
     private boolean isSafeZone(GridType type) {
-        return type == GridType.GREEN || type == GridType.TEAL_HUB;
+        return type == GridType.GREEN;
+    }
+
+    private boolean isProtectedFloorTile(GridType type) {
+        return type == GridType.GREEN || type == GridType.TEAL_HUB || type == GridType.DIAMOND;
     }
 
     public void generatePatternForRound(int round, float playerCenterX, float playerCenterY) {
@@ -195,6 +203,8 @@ public class ColourGridArena implements BeatListener {
      */
     public void preparePatternForIntro(int round, float playerCenterX, float playerCenterY) {
         setupBaseRoundPattern(round);
+        this.tealLifeTileSpawner.reset(false);
+        this.safeZoneUpdateSystem.reset();
         this.hazardsEnabled = false;
         this.patternSteppingEnabled = false;
         this.diamondsCollected = 0;
@@ -222,8 +232,18 @@ public class ColourGridArena implements BeatListener {
         resetSweepState();
         this.diamondsCollected = 0;
         this.activeDiamondCells.clear();
+        this.tealLifeTileSpawner.reset(true);
+        this.safeZoneUpdateSystem.configureForRound(this, this.currentRound);
         spawnMissingDiamonds(playerCenterX, playerCenterY);
         applyActiveRedSweep();
+    }
+
+    public TealLifeTileSpawner getTealLifeTileSpawner() {
+        return tealLifeTileSpawner;
+    }
+
+    public SafeZoneUpdateSystem getSafeZoneUpdateSystem() {
+        return safeZoneUpdateSystem;
     }
 
     public void revealTiles(List<GridCoord> batch) {
@@ -465,6 +485,11 @@ public class ColourGridArena implements BeatListener {
             }
         }
 
+        if (hazardsEnabled) {
+            tealLifeTileSpawner.update(delta, this, player);
+            safeZoneUpdateSystem.update(delta, this);
+        }
+
         if (hazardsEnabled && feetCell != null && activeDiamondCells.remove(feetCell)) {
             feetCell.setPatternType(GridType.NORMAL);
             diamondsCollected++;
@@ -616,7 +641,7 @@ public class ColourGridArena implements BeatListener {
         for (int c = 0; c < cols; c++) {
             for (int r = 0; r < rows; r++) {
                 GridCell cell = cells[c][r];
-                if (isSafeZone(cell.getBaseType()) || cell.getBaseType() == GridType.DIAMOND) {
+                if (isProtectedFloorTile(cell.getBaseType())) {
                     cell.revertToBaseType();
                     continue;
                 }
@@ -1055,6 +1080,7 @@ public class ColourGridArena implements BeatListener {
             shapeRenderer.triangle(cx, cy + coreH, cx - coreW, cy, cx + coreW, cy);
             shapeRenderer.triangle(cx, cy - coreH, cx - coreW, cy, cx + coreW, cy);
         }
+        tealLifeTileSpawner.renderParticles(shapeRenderer);
     }
 
     private void renderCornerPadWhiteOutline(ShapeRenderer sr, int startCol, int startRow) {

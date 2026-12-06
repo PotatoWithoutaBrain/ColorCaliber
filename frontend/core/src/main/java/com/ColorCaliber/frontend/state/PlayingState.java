@@ -36,6 +36,15 @@ public class PlayingState implements GameState {
 
     @Override
     public void handleInput(Vector3 mouseWorldPos) {
+        if (gameManager.isShopOverlayOpen()) {
+            // Lock standard gameplay controls while the Armory Intermission Shop is open
+            gameManager.getPlayer().setInput(0f, 0f, mouseWorldPos.x, mouseWorldPos.y, false, false, false);
+            float uiMouseX = Gdx.input.getX() * (GameManager.WORLD_WIDTH / Math.max(1f, Gdx.graphics.getWidth()));
+            float uiMouseY = (Gdx.graphics.getHeight() - Gdx.input.getY()) * (GameManager.WORLD_HEIGHT / Math.max(1f, Gdx.graphics.getHeight()));
+            gameManager.getHudFacade().getArenaShopOverlay().handleInput(gameManager, uiMouseX, uiMouseY);
+            return;
+        }
+
         float moveX = 0f;
         float moveY = 0f;
 
@@ -64,8 +73,8 @@ public class PlayingState implements GameState {
                 gameManager.selectWeaponUpgrade(2);
             }
         }
-        if (gameManager.isFarrelAvailableInShop() && Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) {
-            gameManager.selectWeaponUpgrade(3);
+        if (gameManager.isDotShopUnlocked() && Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) {
+            gameManager.selectDotUpgrade();
         }
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
@@ -117,7 +126,6 @@ public class PlayingState implements GameState {
         );
 
         player.render(shapeRenderer);
-        gameManager.getFarrelPet().render(shapeRenderer);
         gameManager.getLevelPacingController().renderLightBeams(shapeRenderer);
     }
 
@@ -142,13 +150,7 @@ public class PlayingState implements GameState {
             }
         }
 
-        if (gameManager.getFarrelPet().isActive() && gameManager.getFarrelPet().getY() > player.getY()) {
-            gameManager.getFarrelPet().render(spriteBatch);
-        }
         player.render(spriteBatch);
-        if (gameManager.getFarrelPet().isActive() && gameManager.getFarrelPet().getY() <= player.getY()) {
-            gameManager.getFarrelPet().render(spriteBatch);
-        }
 
         // Draw alive enemies in front of the player (lower or equal Y)
         for (int i = 0; i < enemies.size(); i++) {
