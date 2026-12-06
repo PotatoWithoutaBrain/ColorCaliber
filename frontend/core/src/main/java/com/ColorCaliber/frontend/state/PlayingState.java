@@ -73,6 +73,9 @@ public class PlayingState implements GameState {
                 gameManager.selectWeaponUpgrade(2);
             }
         }
+        if (gameManager.isDotShopUnlocked() && Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) {
+            gameManager.selectDotUpgrade();
+        }
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
             gameManager.jumpToLevel(1);

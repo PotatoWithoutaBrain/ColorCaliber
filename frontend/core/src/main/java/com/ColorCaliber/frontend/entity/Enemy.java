@@ -175,11 +175,11 @@ public class Enemy extends Entity implements Poolable {
             this.shootInterval = 2.1f;
             this.color.set(0.45f, 0.48f, 0.55f, 1f);
         } else if (type == EnemyType.BOSS) {
-            // Level 5 Boss (Tung Tung Sahur placeholder)
+            // Level 5 Boss (Iron Man Phase 1 / Hulkbuster Phase 2)
             this.width = 96f;
             this.height = 96f;
             this.spriteRenderSize = BOSS_SPRITE_SIZE;
-            this.maxHp = 1600f;
+            this.maxHp = 4800f;
             this.speed = 92f;
             this.shootInterval = 1.45f;
             this.color.set(0.76f, 0.45f, 0.18f, 1f);
@@ -209,7 +209,7 @@ public class Enemy extends Entity implements Poolable {
             case OMNIDROID:
                 return SpriteProfile.OMNIDROID;
             case BOSS:
-                return SpriteProfile.TUNG_TUNG_SAHUR;
+                return SpriteProfile.IRON_MAN_BOSS;
             default:
                 return null;
         }
@@ -277,11 +277,14 @@ public class Enemy extends Entity implements Poolable {
             && spriteAnimation.getState() == AnimState.SHOOTING
             && spriteAnimation.hasDedicatedState(AnimState.SHOOTING);
         boolean isLaserLocked = (type == EnemyType.ENEMY_TYPE_3 && laserPhase == LaserPhase.FIRING);
+        boolean isBossPhase2 = (type == EnemyType.BOSS && phase >= 2);
+        boolean isBossSpecial = (type == EnemyType.BOSS && hasAnimatedSprite
+            && (spriteAnimation.getState() == AnimState.ALT_SHOOTING || spriteAnimation.getState() == AnimState.SPECIAL_ACTION));
 
         float lastMoveX = 0f;
         float lastMoveY = 0f;
 
-        if (!isLaserLocked && !isAnimatedShooting && dist > 0.001f) {
+        if (!isLaserLocked && !isAnimatedShooting && !isBossPhase2 && !isBossSpecial && dist > 0.001f) {
             float dirX = dx / dist;
             float dirY = dy / dist;
             float perpX = -dirY * strafeDir;
@@ -323,13 +326,12 @@ public class Enemy extends Entity implements Poolable {
                 speed = 115f;
                 bossPhaseState.enter(this);
             }
-            if (hasAnimatedSprite) {
+            if (hasAnimatedSprite && bossPhaseState.getPhaseNumber() == 1 && spriteAnimation.getState() == AnimState.RUNNING) {
                 if (Math.abs(lastMoveX) > 0.001f || Math.abs(lastMoveY) > 0.001f) {
                     spriteAnimation.setFacingFromVector(lastMoveX, lastMoveY);
                 } else {
                     spriteAnimation.setFacingFromVector(dx, dy);
                 }
-                spriteAnimation.update(delta);
             }
             bossPhaseState.update(this, delta, player, bulletPool, arenaWidth, arenaHeight, GameManager.getInstance());
         } else if (type == EnemyType.ENEMY_TYPE_3) {
@@ -827,6 +829,10 @@ public class Enemy extends Entity implements Poolable {
             }
         }
 
+        if (type == EnemyType.BOSS && bossPhaseState != null && !dying && !taunting) {
+            bossPhaseState.renderBeam(this, shapeRenderer);
+        }
+
         if (!dying) {
             dotDebuff.renderEmbers(shapeRenderer);
         }
@@ -957,5 +963,13 @@ public class Enemy extends Entity implements Poolable {
 
     public EnemyType getType() {
         return type;
+    }
+
+    public float getHp() {
+        return hp;
+    }
+
+    public float getMaxHp() {
+        return maxHp;
     }
 }

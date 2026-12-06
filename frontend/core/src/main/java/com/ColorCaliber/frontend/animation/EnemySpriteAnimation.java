@@ -26,6 +26,8 @@ public class EnemySpriteAnimation {
     public enum AnimState {
         RUNNING,
         SHOOTING,
+        ALT_SHOOTING,
+        SPECIAL_ACTION,
         DEATH,
         TAUNTING,
         SECOND_PHASE
@@ -88,27 +90,63 @@ public class EnemySpriteAnimation {
             -1,
             -1,
             -1
+        ),
+        IRON_MAN_BOSS(
+            new String[] { "BOSS_sheet.png" },
+            10, // 10 cols x 32 rows (8 rows per band)
+            0,  // Band 0 (Rows 0..7): Flying
+            1,  // Band 1 (Rows 8..15): Shooting (rapid 2-bullet)
+            -1, // No separate death band
+            3,  // Band 3 (Rows 24..31): Starting to fly
+            3,  // Band 3: Takeoff / Phase transition
+            2,  // Band 2 (Rows 16..23): Laser shooting
+            -1,
+            -1
+        ),
+        HULKBUSTER_BOSS(
+            new String[] { "hulkbusterBOSS(PHASE2)_sheet.png" },
+            10, // 10 cols x 32 rows (8 rows per band)
+            0,  // Band 0 (Rows 0..7): Dashing flying
+            1,  // Band 1 (Rows 8..15): Shooting mega beam
+            -1, // Uses deathRowOverride = 30
+            2,  // Band 2: Smash pose
+            0,  // Band 0: Phase 2 dash
+            2,  // Band 2 (Rows 16..23): Hulk smash to ground
+            3,  // Band 3 (Rows 24..31): Flying roll
+            30  // Row 30: Dedicated 10-frame collapse/death animation
         );
 
         final String[] pathCandidates;
+        final int sheetCols;
         final int runBand;
         final int shootBand;
         final int deathBand;
         final int tauntBand;
         final int secondPhaseBand;
+        final int altShootBand;
+        final int specialBand;
+        final int deathRowOverride;
 
         SpriteProfile(String[] pathCandidates, int runBand, int shootBand, int deathBand,
                       int tauntBand, int secondPhaseBand) {
+            this(pathCandidates, 16, runBand, shootBand, deathBand, tauntBand, secondPhaseBand, -1, -1, -1);
+        }
+
+        SpriteProfile(String[] pathCandidates, int sheetCols, int runBand, int shootBand, int deathBand,
+                      int tauntBand, int secondPhaseBand, int altShootBand, int specialBand, int deathRowOverride) {
             this.pathCandidates = pathCandidates;
+            this.sheetCols = sheetCols;
             this.runBand = runBand;
             this.shootBand = shootBand;
             this.deathBand = deathBand;
             this.tauntBand = tauntBand;
             this.secondPhaseBand = secondPhaseBand;
+            this.altShootBand = altShootBand;
+            this.specialBand = specialBand;
+            this.deathRowOverride = deathRowOverride;
         }
     }
 
-    private static final int SHEET_COLS = 16;
     private static final int DIRECTION_COUNT = 8;
     private static final int FRAMES_PER_DIRECTION = 10;
     private static final int FRAMES_PER_BAND = DIRECTION_COUNT * FRAMES_PER_DIRECTION;
@@ -123,6 +161,8 @@ public class EnemySpriteAnimation {
         Texture texture;
         Animation<TextureRegion>[] runAnims;
         Animation<TextureRegion>[] shootAnims;
+        Animation<TextureRegion>[] altShootAnims;
+        Animation<TextureRegion>[] specialAnims;
         Animation<TextureRegion>[] deathAnims;
         Animation<TextureRegion>[] tauntAnims;
         Animation<TextureRegion>[] secondPhaseAnims;
@@ -191,17 +231,25 @@ public class EnemySpriteAnimation {
                 : Texture.TextureFilter.Nearest;
             texture.setFilter(filter, filter);
 
-            int totalRows = Math.max(5, Math.round((float) SHEET_COLS * texH / Math.max(1f, (float) texW)));
-            int availableBands = totalRows / 5;
+            int cols = profile.sheetCols;
+            int rowsPerBand = FRAMES_PER_BAND / cols;
+            int totalRows = Math.max(rowsPerBand, Math.round((float) cols * texH / Math.max(1f, (float) texW)));
+            int availableBands = totalRows / rowsPerBand;
 
-            TextureRegion[][] grid = sliceGrid(texture, SHEET_COLS, totalRows);
+            TextureRegion[][] grid = sliceGrid(texture, cols, totalRows);
 
             res.texture = texture;
-            res.runAnims = maybeBuildBand(grid, availableBands, profile.runBand, RUN_FRAME_DURATION, Animation.PlayMode.LOOP);
-            res.shootAnims = maybeBuildBand(grid, availableBands, profile.shootBand, SHOOT_FRAME_DURATION, Animation.PlayMode.NORMAL);
-            res.deathAnims = maybeBuildBand(grid, availableBands, profile.deathBand, DEATH_FRAME_DURATION, Animation.PlayMode.NORMAL);
-            res.tauntAnims = maybeBuildBand(grid, availableBands, profile.tauntBand, TAUNT_FRAME_DURATION, Animation.PlayMode.LOOP);
-            res.secondPhaseAnims = maybeBuildBand(grid, availableBands, profile.secondPhaseBand, SECOND_PHASE_FRAME_DURATION, Animation.PlayMode.NORMAL);
+            res.runAnims = maybeBuildBand(grid, cols, availableBands, profile.runBand, RUN_FRAME_DURATION, Animation.PlayMode.LOOP);
+            res.shootAnims = maybeBuildBand(grid, cols, availableBands, profile.shootBand, SHOOT_FRAME_DURATION, Animation.PlayMode.NORMAL);
+            res.altShootAnims = maybeBuildBand(grid, cols, availableBands, profile.altShootBand, SHOOT_FRAME_DURATION, Animation.PlayMode.NORMAL);
+            res.specialAnims = maybeBuildBand(grid, cols, availableBands, profile.specialBand, SHOOT_FRAME_DURATION, Animation.PlayMode.NORMAL);
+            if (profile.deathRowOverride >= 0 && profile.deathRowOverride < totalRows) {
+                res.deathAnims = buildSingleRowBand(grid, cols, profile.deathRowOverride, DEATH_FRAME_DURATION, Animation.PlayMode.NORMAL);
+            } else {
+                res.deathAnims = maybeBuildBand(grid, cols, availableBands, profile.deathBand, DEATH_FRAME_DURATION, Animation.PlayMode.NORMAL);
+            }
+            res.tauntAnims = maybeBuildBand(grid, cols, availableBands, profile.tauntBand, TAUNT_FRAME_DURATION, Animation.PlayMode.LOOP);
+            res.secondPhaseAnims = maybeBuildBand(grid, cols, availableBands, profile.secondPhaseBand, SECOND_PHASE_FRAME_DURATION, Animation.PlayMode.NORMAL);
             res.loaded = (res.runAnims != null);
         } catch (Exception e) {
             if (Gdx.app != null) {
@@ -234,7 +282,7 @@ public class EnemySpriteAnimation {
 
     @SuppressWarnings("unchecked")
     private static Animation<TextureRegion>[] maybeBuildBand(
-        TextureRegion[][] grid, int availableBands, int bandIndex,
+        TextureRegion[][] grid, int sheetCols, int availableBands, int bandIndex,
         float frameDuration, Animation.PlayMode playMode
     ) {
         if (bandIndex < 0 || bandIndex >= availableBands) {
@@ -247,12 +295,31 @@ public class EnemySpriteAnimation {
             int dirStart = bandStartIndex + dir * FRAMES_PER_DIRECTION;
             for (int f = 0; f < FRAMES_PER_DIRECTION; f++) {
                 int linearIdx = dirStart + f;
-                int row = linearIdx / SHEET_COLS;
-                int col = linearIdx % SHEET_COLS;
+                int row = linearIdx / sheetCols;
+                int col = linearIdx % sheetCols;
                 frames[f] = grid[row][col];
             }
             Animation<TextureRegion> anim = new Animation<TextureRegion>(frameDuration, frames);
             anim.setPlayMode(playMode);
+            anims[dir] = anim;
+        }
+        return anims;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Animation<TextureRegion>[] buildSingleRowBand(
+        TextureRegion[][] grid, int sheetCols, int rowIndex,
+        float frameDuration, Animation.PlayMode playMode
+    ) {
+        int count = Math.min(FRAMES_PER_DIRECTION, sheetCols);
+        TextureRegion[] frames = new TextureRegion[count];
+        for (int f = 0; f < count; f++) {
+            frames[f] = grid[rowIndex][f];
+        }
+        Animation<TextureRegion> anim = new Animation<TextureRegion>(frameDuration, frames);
+        anim.setPlayMode(playMode);
+        Animation<TextureRegion>[] anims = new Animation[DIRECTION_COUNT];
+        for (int dir = 0; dir < DIRECTION_COUNT; dir++) {
             anims[dir] = anim;
         }
         return anims;
@@ -269,6 +336,8 @@ public class EnemySpriteAnimation {
         }
         res.runAnims = null;
         res.shootAnims = null;
+        res.altShootAnims = null;
+        res.specialAnims = null;
         res.deathAnims = null;
         res.tauntAnims = null;
         res.secondPhaseAnims = null;
@@ -353,6 +422,10 @@ public class EnemySpriteAnimation {
         switch (queryState) {
             case SHOOTING:
                 return res.shootAnims != null;
+            case ALT_SHOOTING:
+                return res.altShootAnims != null;
+            case SPECIAL_ACTION:
+                return res.specialAnims != null;
             case DEATH:
                 return res.deathAnims != null;
             case TAUNTING:
@@ -405,6 +478,12 @@ public class EnemySpriteAnimation {
         switch (state) {
             case SHOOTING:
                 chosen = res.shootAnims;
+                break;
+            case ALT_SHOOTING:
+                chosen = res.altShootAnims;
+                break;
+            case SPECIAL_ACTION:
+                chosen = res.specialAnims;
                 break;
             case DEATH:
                 chosen = res.deathAnims;

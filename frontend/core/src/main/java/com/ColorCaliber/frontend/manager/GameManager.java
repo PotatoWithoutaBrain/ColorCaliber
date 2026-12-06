@@ -331,7 +331,12 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         hudListener.onDiamondsChanged(globalDiamonds);
         hudListener.onScoreChanged(score);
         refreshShopPrompt();
-        showNotification("+100! Diamonds: " + globalDiamonds, 1.5f);
+
+        if (canBuyWeapon()) {
+            showNotification("+100! Diamonds: " + globalDiamonds + " — Press [1] Shotgun (" + SHOTGUN_COST + ") or [2] SMG (" + SMG_COST + ")!", 2.5f);
+        } else {
+            showNotification("+100! Diamonds: " + globalDiamonds, 1.5f);
+        }
     }
 
     public boolean isShopOverlayOpen() {
@@ -392,12 +397,30 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         return getCurrentRound() >= WEAPON_SHOP_UNLOCK_ROUND && !player.isWeaponUpgraded();
     }
 
+    public boolean isDotShopUnlocked() {
+        return getCurrentRound() >= 4 && !player.isDotUpgradeOwned();
+    }
+
     public boolean canBuyWeapon() {
         return isWeaponShopUnlocked() && globalDiamonds >= Math.min(SHOTGUN_COST, SMG_COST);
     }
 
+    public boolean canBuyDotUpgrade() {
+        return isDotShopUnlocked() && globalDiamonds >= DOT_UPGRADE_COST;
+    }
+
+    public void selectDotUpgrade() {
+        if (!isDotShopUnlocked()) return;
+        if (globalDiamonds < DOT_UPGRADE_COST) {
+            showNotification("Need " + DOT_UPGRADE_COST + " Diamonds for DoT UPGRADE! (Have " + globalDiamonds + ")", 2.0f);
+            return;
+        }
+        String msg = purchaseDotUpgrade();
+        showNotification(msg, 3.0f);
+    }
+
     public void selectWeaponUpgrade(int option) {
-        if (!isWeaponShopUnlocked()) return;
+        if (!isWeaponShopUnlocked() || player.isWeaponUpgraded()) return;
 
         if (option == 1) {
             if (globalDiamonds < SHOTGUN_COST) {
@@ -508,7 +531,23 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     }
 
     public void refreshShopPrompt() {
-        if (hudFacade != null) {
+        if (hudFacade == null) {
+            return;
+        }
+        boolean weaponOpen = isWeaponShopUnlocked();
+        boolean dotOpen = isDotShopUnlocked();
+        if (weaponOpen && dotOpen) {
+            String shopText = "GUN SHOP: [1] SHOTGUN (" + SHOTGUN_COST
+                + "D)  |  [2] SMG (" + SMG_COST + "D)  |  [3] DoT UPGRADE (" + DOT_UPGRADE_COST + "D)";
+            hudFacade.setWeaponShopPrompt(shopText, canBuyWeapon() || canBuyDotUpgrade());
+        } else if (weaponOpen) {
+            String shopText = "GUN SHOP: [1] SHOTGUN (" + SHOTGUN_COST
+                + " DIAMONDS)  |  [2] SMG (" + SMG_COST + " DIAMONDS)";
+            hudFacade.setWeaponShopPrompt(shopText, canBuyWeapon());
+        } else if (dotOpen) {
+            String shopText = "UPGRADE SHOP: [3] DoT UPGRADE (" + DOT_UPGRADE_COST + " DIAMONDS)";
+            hudFacade.setWeaponShopPrompt(shopText, canBuyDotUpgrade());
+        } else {
             hudFacade.setWeaponShopPrompt(null, false);
         }
     }
