@@ -36,6 +36,15 @@ public class PlayingState implements GameState {
 
     @Override
     public void handleInput(Vector3 mouseWorldPos) {
+        if (gameManager.isShopOverlayOpen()) {
+            // Lock standard gameplay controls while the Armory Intermission Shop is open
+            gameManager.getPlayer().setInput(0f, 0f, mouseWorldPos.x, mouseWorldPos.y, false, false, false);
+            float uiMouseX = Gdx.input.getX() * (GameManager.WORLD_WIDTH / Math.max(1f, Gdx.graphics.getWidth()));
+            float uiMouseY = (Gdx.graphics.getHeight() - Gdx.input.getY()) * (GameManager.WORLD_HEIGHT / Math.max(1f, Gdx.graphics.getHeight()));
+            gameManager.getHudFacade().getArenaShopOverlay().handleInput(gameManager, uiMouseX, uiMouseY);
+            return;
+        }
+
         float moveX = 0f;
         float moveY = 0f;
 

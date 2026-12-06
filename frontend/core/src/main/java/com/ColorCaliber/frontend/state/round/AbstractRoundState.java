@@ -37,11 +37,27 @@ public abstract class AbstractRoundState implements RoundState {
     public void exit(RoundManager context) {
     }
 
-    protected void transitionToNextRound(RoundManager context, RoundState nextRound) {
-        GameManager gm = context.getGameManager();
-        gm.getPlayer().heal(2f);
-        context.setState(nextRound, true);
-        AudioManager.getInstance().playUpgradeSound();
-        gm.showNotification(nextRound.getAdvanceNotification(), nextRound.getAdvanceNotificationDuration());
+    protected void transitionToNextRound(final RoundManager context, final RoundState nextRound) {
+        final GameManager gm = context.getGameManager();
+        final int completedRound = getRoundNumber();
+
+        Runnable advanceAction = new Runnable() {
+            @Override
+            public void run() {
+                gm.getPlayer().heal(2f);
+                context.setState(nextRound, true);
+                AudioManager.getInstance().playUpgradeSound();
+                gm.showNotification(nextRound.getAdvanceNotification(), nextRound.getAdvanceNotificationDuration());
+            }
+        };
+
+        // Open the Armory Shop after Round 2 (25d weapons) and when entering Round 4 (after Round 3, 30d DoT UPGRADE)
+        if (completedRound == 2) {
+            gm.openIntermissionShop(2, advanceAction);
+        } else if (completedRound == 3) {
+            gm.openIntermissionShop(4, advanceAction);
+        } else {
+            advanceAction.run();
+        }
     }
 }

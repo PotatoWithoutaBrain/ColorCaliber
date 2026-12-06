@@ -40,7 +40,7 @@ public class DashStep extends BriefedTutorialStepState {
             "OBJECTIVE: PERFORM DASH ROLLS [" + Math.min(dashCount, REQUIRED_DASHES) + " / " + REQUIRED_DASHES + "]"
         );
         if (dashCount >= REQUIRED_DASHES) {
-            context.setStepState(new HazardAndDiamondStep());
+            context.setStepState(new HealthTileTutorialStep());
         }
     }
 

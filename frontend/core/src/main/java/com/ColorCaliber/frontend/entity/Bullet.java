@@ -23,6 +23,7 @@ public class Bullet extends Entity implements Poolable {
     private TextureRegion spriteRegion;
     private float rotationDeg;
     private float renderScale;
+    private boolean appliesDoT;
 
     private float arenaWidth = 1200f;
     private float arenaHeight = 720f;
@@ -60,6 +61,7 @@ public class Bullet extends Entity implements Poolable {
         this.style = (style != null) ? style : (fromPlayer ? BulletStyle.PLAYER_GUN : BulletStyle.ENEMY_BASIC);
         this.spriteRegion = spriteRegion;
         this.renderScale = this.style.getRenderScale();
+        this.appliesDoT = false;
         this.rotationDeg = MathUtils.atan2(vy, vx) * MathUtils.radiansToDegrees;
         this.arenaWidth = arenaWidth;
         this.arenaHeight = arenaHeight;
@@ -130,6 +132,7 @@ public class Bullet extends Entity implements Poolable {
         this.spriteRegion = null;
         this.rotationDeg = 0f;
         this.renderScale = 1f;
+        this.appliesDoT = false;
         updateBounds();
     }
 
@@ -153,5 +156,13 @@ public class Bullet extends Entity implements Poolable {
 
     public BulletStyle getStyle() {
         return style;
+    }
+
+    public boolean appliesDoT() {
+        return appliesDoT;
+    }
+
+    public void setAppliesDoT(boolean appliesDoT) {
+        this.appliesDoT = appliesDoT;
     }
 }

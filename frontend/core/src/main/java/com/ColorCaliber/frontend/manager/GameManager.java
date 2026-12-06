@@ -1,6 +1,7 @@
 package com.ColorCaliber.frontend.manager;
 
 import com.ColorCaliber.frontend.entity.Bullet;
+import com.ColorCaliber.frontend.entity.DoTDebuffComponent;
 import com.ColorCaliber.frontend.entity.Enemy;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.grid.ColourGridArena;
@@ -36,9 +37,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public static final float ARENA_HEIGHT = 800f;
     public static final int MAX_ROUNDS = 5;
     public static final int WEAPON_UPGRADE_THRESHOLD = 999;
-    public static final int WEAPON_SHOP_UNLOCK_ROUND = 3;
-    public static final int SHOTGUN_COST = 30;
-    public static final int SMG_COST = 30;
+    public static final int WEAPON_SHOP_UNLOCK_ROUND = 2;
+    public static final int SHOTGUN_COST = 25;
+    public static final int SMG_COST = 25;
+    public static final int DOT_UPGRADE_COST = 30;
     public static final float LEVEL_1_BPM = 100f;
     public static final float BPM_INCREMENT_PER_LEVEL = 10f;
     public static final int BEAT_SUBDIVISIONS = 1;
@@ -119,6 +121,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         bulletPool.freeAll();
         enemyPool.freeAll();
         levelPacingController.reset();
+        if (hudFacade.getArenaShopOverlay().isOpen()) {
+            hudFacade.getArenaShopOverlay().close();
+        }
         hudFacade.resetForCombat();
         player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
         gridArena.getDotMatrixWalls().reset();
@@ -186,6 +191,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     }
 
     public void updateGameplay(float delta) {
+        if (isShopOverlayOpen()) {
+            gridArena.updateWallsOnly(delta);
+            return;
+        }
         elapsedTime += delta;
 
         beatTracker.update(delta, AudioManager.getInstance());
@@ -267,6 +276,9 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
                     if (bullet.getBounds().overlaps(enemy.getBounds())) {
                         enemy.takeDamage(bullet.getDamage());
+                        if (bullet.appliesDoT()) {
+                            enemy.applyDoT(DoTDebuffComponent.DEFAULT_DPS, DoTDebuffComponent.DEFAULT_DURATION);
+                        }
                         bullet.setActive(false);
                         break;
                     }
@@ -318,12 +330,61 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         hudListener.onDiamondsChanged(globalDiamonds);
         hudListener.onScoreChanged(score);
         refreshShopPrompt();
+        showNotification("+100! Diamonds: " + globalDiamonds, 1.5f);
+    }
 
-        if (canBuyWeapon()) {
-            showNotification("+100! Diamonds: " + globalDiamonds + " — Press [1] Shotgun (30) or [2] SMG (30)!", 2.5f);
-        } else {
-            showNotification("+100! Diamonds: " + globalDiamonds, 1.5f);
+    public boolean isShopOverlayOpen() {
+        return hudFacade != null && hudFacade.getArenaShopOverlay().isOpen();
+    }
+
+    public void openIntermissionShop(int afterRound, Runnable onComplete) {
+        bulletPool.freeAll();
+        enemyPool.freeAll();
+        hudFacade.setNextWaveTimerText(null);
+        hudFacade.getArenaShopOverlay().open(afterRound, onComplete);
+    }
+
+    public String purchaseIntermissionWeapon(int option) {
+        if (option == 1) {
+            if (globalDiamonds < SHOTGUN_COST) {
+                return "Need " + SHOTGUN_COST + " Diamonds for Shotgun! (Have " + globalDiamonds + ")";
+            }
+            globalDiamonds -= SHOTGUN_COST;
+            player.chooseShotgun();
+            weaponChoiceAvailable = false;
+            hudListener.onDiamondsChanged(globalDiamonds);
+            refreshShopPrompt();
+            AudioManager.getInstance().playUpgradeSound();
+            return "EQUIPPED SHOTGUN (-" + SHOTGUN_COST + " DIAMONDS)!";
         }
+        if (option == 2) {
+            if (globalDiamonds < SMG_COST) {
+                return "Need " + SMG_COST + " Diamonds for Rapid SMG! (Have " + globalDiamonds + ")";
+            }
+            globalDiamonds -= SMG_COST;
+            player.chooseSmg();
+            weaponChoiceAvailable = false;
+            hudListener.onDiamondsChanged(globalDiamonds);
+            refreshShopPrompt();
+            AudioManager.getInstance().playUpgradeSound();
+            return "EQUIPPED RAPID SMG (-" + SMG_COST + " DIAMONDS)!";
+        }
+        return "";
+    }
+
+    public String purchaseDotUpgrade() {
+        if (player.isDotUpgradeOwned()) {
+            return "DoT UPGRADE ALREADY OWNED!";
+        }
+        if (globalDiamonds < DOT_UPGRADE_COST) {
+            return "Need " + DOT_UPGRADE_COST + " Diamonds for UPGRADE! (Have " + globalDiamonds + ")";
+        }
+        globalDiamonds -= DOT_UPGRADE_COST;
+        player.unlockDotUpgrade();
+        hudListener.onDiamondsChanged(globalDiamonds);
+        refreshShopPrompt();
+        AudioManager.getInstance().playUpgradeSound();
+        return "SMG & SHOTGUN UPGRADED WITH 10 DPS DoT (5.0s)!";
     }
 
     public boolean isWeaponShopUnlocked() {
@@ -446,14 +507,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     }
 
     public void refreshShopPrompt() {
-        if (hudFacade == null) {
-            return;
-        }
-        if (isWeaponShopUnlocked()) {
-            String shopText = "GUN SHOP: [1] SHOTGUN (" + SHOTGUN_COST
-                + " DIAMONDS)  |  [2] SMG (" + SMG_COST + " DIAMONDS)";
-            hudFacade.setWeaponShopPrompt(shopText, canBuyWeapon());
-        } else {
+        if (hudFacade != null) {
             hudFacade.setWeaponShopPrompt(null, false);
         }
     }

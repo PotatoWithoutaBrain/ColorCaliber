@@ -56,7 +56,7 @@ public class Enemy extends Entity implements Poolable {
     private static final float LASER_FIRE_DURATION = 0.35f;
     private static final float LASER_LENGTH = 1400f;
     private static final float LASER_HALF_WIDTH = 14f;
-    private static final float LASER_DAMAGE = 1f;
+    private static final float LASER_DAMAGE = 3f; // 1.5 hearts (3 half-heart units)
 
     private EnemyType type;
     private float hp;
@@ -78,6 +78,7 @@ public class Enemy extends Entity implements Poolable {
     private EnemyEntranceState entranceState;
     private float dropOffsetY;
     private BossPhaseState bossPhaseState;
+    private final DoTDebuffComponent dotDebuff = new DoTDebuffComponent();
 
     private EnemySpriteAnimation spriteAnimation;
     private float spriteRenderSize = BASE_SPRITE_SIZE;
@@ -113,6 +114,7 @@ public class Enemy extends Entity implements Poolable {
         this.taunting = false;
         this.entranceState = null;
         this.dropOffsetY = 0f;
+        this.dotDebuff.reset();
         this.bossPhaseState = (type == EnemyType.BOSS) ? new BossPhaseOneState() : null;
         if (this.bossPhaseState != null) {
             this.bossPhaseState.enter(this);
@@ -236,6 +238,11 @@ public class Enemy extends Entity implements Poolable {
 
         if (hitFlashTimer > 0f) {
             hitFlashTimer -= delta;
+        }
+
+        dotDebuff.update(delta, this);
+        if (!active || dying) {
+            return;
         }
 
         if (entranceState != null) {
@@ -712,6 +719,17 @@ public class Enemy extends Entity implements Poolable {
         }
     }
 
+    public void applyDoT(float dps, float durationSeconds) {
+        if (!active || isInvulnerable()) {
+            return;
+        }
+        dotDebuff.apply(dps, durationSeconds);
+    }
+
+    public void applyDoTDamage(float damage) {
+        takeDamage(damage);
+    }
+
     public void takeDamage(float damage) {
         if (!active || isInvulnerable()) return;
         hp -= damage;
@@ -783,6 +801,7 @@ public class Enemy extends Entity implements Poolable {
         float drawY = y + dropOffsetY - (drawH * 0.06f);
         spriteAnimation.draw(batch, drawX, drawY, drawW, drawH);
         batch.setColor(Color.WHITE);
+        dotDebuff.renderPopups(batch);
     }
 
     @Override
@@ -806,6 +825,10 @@ public class Enemy extends Entity implements Poolable {
                 shapeRenderer.setColor(1f, 0.96f, 0.72f, 1f);
                 shapeRenderer.rectLine(startX, startY, endX, endY, LASER_HALF_WIDTH * 0.8f);
             }
+        }
+
+        if (!dying) {
+            dotDebuff.renderEmbers(shapeRenderer);
         }
 
         if (usesSprite()) {
@@ -904,6 +927,7 @@ public class Enemy extends Entity implements Poolable {
         this.entranceState = null;
         this.dropOffsetY = 0f;
         this.bossPhaseState = null;
+        this.dotDebuff.reset();
         this.attackFiredThisAnim = false;
         this.burstShotsFired = 0;
         this.nextShotIsCircular = false;

@@ -28,6 +28,8 @@ public class HudFacade implements HudEventListener {
 
     private String shopPromptText;
     private boolean shopAffordable;
+    private String nextWaveTimerText;
+    private final ArenaShopOverlay arenaShopOverlay = new ArenaShopOverlay();
     private String tutorialObjectiveHint;
 
     public HudFacade() {
@@ -63,17 +65,22 @@ public class HudFacade implements HudEventListener {
         if (currentState != null) {
             currentState.update(this, delta);
         }
+        arenaShopOverlay.update(delta);
     }
 
     public void render(SpriteBatch batch) {
         if (currentState != null) {
             currentState.render(this, batch);
         }
+        if (arenaShopOverlay.isOpen()) {
+            arenaShopOverlay.render(batch, GameManager.getInstance());
+        }
     }
 
     public void resetForCombat() {
         this.shopPromptText = null;
         this.shopAffordable = false;
+        this.nextWaveTimerText = null;
         this.tutorialObjectiveHint = null;
         this.waveHeaderWidget.setOverrideWaveText(null);
         this.dialogueBoxWidget.hide();
@@ -220,5 +227,17 @@ public class HudFacade implements HudEventListener {
 
     public boolean isShopAffordable() {
         return shopAffordable;
+    }
+
+    public String getNextWaveTimerText() {
+        return nextWaveTimerText;
+    }
+
+    public void setNextWaveTimerText(String nextWaveTimerText) {
+        this.nextWaveTimerText = nextWaveTimerText;
+    }
+
+    public ArenaShopOverlay getArenaShopOverlay() {
+        return arenaShopOverlay;
     }
 }

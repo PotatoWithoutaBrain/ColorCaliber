@@ -130,6 +130,24 @@ tasks.register("jarWin") {
   }
 }
 
+// Builds a Windows-only runnable fat JAR targeting OnlineLauncher.
+tasks.register("jarOnlineWin", Jar) {
+  group = "build"
+  dependsOn classes, configurations.runtimeClasspath
+  archiveFileName.set("ColorCaliberOnline-${projectVersion}-win.jar")
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  from sourceSets.main.output
+  from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+  exclude("macos/arm64/**", "macos/x64/**", "linux/arm32/**", "linux/arm64/**", "linux/x64/**", "**/*.dylib", "**/*.so",
+    'META-INF/INDEX.LIST', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/maven/**')
+  manifest {
+    attributes 'Main-Class': 'com.ColorCaliber.frontend.lwjgl3.OnlineLauncher',
+      'Enable-Native-Access': 'ALL-UNNAMED',
+      'Multi-Release': 'true',
+      'Add-Exports': 'java.base/jdk.internal.misc'
+  }
+}
+
 construo {
   // name of the executable
   name.set(appName)
