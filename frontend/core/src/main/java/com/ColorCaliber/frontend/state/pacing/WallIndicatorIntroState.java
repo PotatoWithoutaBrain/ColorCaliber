@@ -25,8 +25,9 @@ public class WallIndicatorIntroState implements LevelIntroState {
         GameManager gm = context.getGameManager();
         int round = context.getRoundNumber();
 
-        // Trigger the side-to-side flashing wall banner; defer wall ships until CombatActiveState
+        // Trigger the side-to-side flashing wall banner + colorful floor grid flash; defer wall ships until CombatActiveState
         gm.getGridArena().getDotMatrixWalls().triggerLevelUp(round, false);
+        gm.getGridArena().triggerColorfulWaveFlash(round == 1 ? 1.55f : 0.95f);
         gm.updateWaveCountdownText("LEVEL " + round + " — STANDBY");
     }
 
@@ -44,6 +45,8 @@ public class WallIndicatorIntroState implements LevelIntroState {
         DotMatrixWalls walls = context.getGameManager().getGridArena().getDotMatrixWalls();
         if (walls.getAnimationMode() != DotMatrixWalls.AnimationMode.LEVEL_UP) {
             wallIndicatorFinished = true;
+        } else if (beatsElapsed <= 3) {
+            context.getGameManager().getGridArena().triggerColorfulWaveFlash(0.45f);
         }
 
         boolean ready = wallIndicatorFinished && beatsElapsed >= MIN_BEATS_BEFORE_ADVANCE;

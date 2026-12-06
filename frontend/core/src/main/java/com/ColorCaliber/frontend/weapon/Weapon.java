@@ -66,4 +66,8 @@ public abstract class Weapon {
     public int getLevel() {
         return level;
     }
+
+    public float getCooldownTimer() {
+        return cooldownTimer;
+    }
 }

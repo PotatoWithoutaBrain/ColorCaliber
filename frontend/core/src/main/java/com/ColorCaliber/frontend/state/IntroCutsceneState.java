@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend.state;
 
 import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
+import com.ColorCaliber.frontend.state.tutorial.TutorialState;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.files.FileHandle;
@@ -95,10 +96,7 @@ public class IntroCutsceneState implements GameState {
             return;
         }
         transitioned = true;
-        gameManager.startNewGame();
-        if (optionalNotice != null && !optionalNotice.isEmpty()) {
-            gameManager.showNotification(optionalNotice, 2.5f);
-        }
+        gameManager.getStateManager().setState(new TutorialState(gameManager, optionalNotice));
     }
 
     private void disposeVideoPlayer() {

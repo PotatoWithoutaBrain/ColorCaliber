@@ -19,6 +19,7 @@ public class HudFacade implements HudEventListener {
     private final DiamondCounterWidget diamondWidget;
     private final ScoreAndWeaponWidget scoreAndWeaponWidget;
     private final WaveHeaderWidget waveHeaderWidget;
+    private final DialogueBoxWidget dialogueBoxWidget;
 
     private final CombatHudState combatState = new CombatHudState();
     private final BannerTransitionState bannerState = new BannerTransitionState();
@@ -27,6 +28,7 @@ public class HudFacade implements HudEventListener {
 
     private String shopPromptText;
     private boolean shopAffordable;
+    private String tutorialObjectiveHint;
 
     public HudFacade() {
         AssetManager.getInstance().ensureLoaded();
@@ -41,6 +43,7 @@ public class HudFacade implements HudEventListener {
         this.diamondWidget = new DiamondCounterWidget(MARGIN_LEFT, diamondY);
         this.scoreAndWeaponWidget = new ScoreAndWeaponWidget(MARGIN_LEFT, scoreY);
         this.waveHeaderWidget = new WaveHeaderWidget(GameManager.WORLD_WIDTH - MARGIN_LEFT, GameManager.WORLD_HEIGHT - 22f);
+        this.dialogueBoxWidget = new DialogueBoxWidget();
 
         this.combatHudGroup = new HudGroup(0f, 0f, GameManager.WORLD_WIDTH, GameManager.WORLD_HEIGHT);
         HudGroup topLeftGroup = new HudGroup(MARGIN_LEFT, scoreY - 22f, 260f, TOP_Y - (scoreY - 22f));
@@ -71,8 +74,47 @@ public class HudFacade implements HudEventListener {
     public void resetForCombat() {
         this.shopPromptText = null;
         this.shopAffordable = false;
+        this.tutorialObjectiveHint = null;
         this.waveHeaderWidget.setOverrideWaveText(null);
+        this.dialogueBoxWidget.hide();
         setState(combatState);
+    }
+
+    public void setTutorialObjectiveHint(String tutorialObjectiveHint) {
+        this.tutorialObjectiveHint = tutorialObjectiveHint;
+    }
+
+    public void clearTutorialObjectiveHint() {
+        this.tutorialObjectiveHint = null;
+    }
+
+    public String getTutorialObjectiveHint() {
+        return tutorialObjectiveHint;
+    }
+
+    public void showDialogue(String speaker, String message, String objectiveText,
+                             String stepLabel, boolean showNextPrompt) {
+        dialogueBoxWidget.showMessage(speaker, message, objectiveText, stepLabel, showNextPrompt);
+    }
+
+    public void updateDialogueObjective(String objectiveText) {
+        dialogueBoxWidget.setObjectiveText(objectiveText);
+    }
+
+    public void hideDialogue() {
+        dialogueBoxWidget.hide();
+    }
+
+    public boolean isDialogueTypingComplete() {
+        return dialogueBoxWidget.isTypingComplete();
+    }
+
+    public void finishDialogueTyping() {
+        dialogueBoxWidget.finishTyping();
+    }
+
+    public DialogueBoxWidget getDialogueBoxWidget() {
+        return dialogueBoxWidget;
     }
 
     public void returnToCombatState() {

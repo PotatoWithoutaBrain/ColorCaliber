@@ -80,8 +80,10 @@ public class AssetManager implements Disposable {
     private Texture bulletPart3ATexture;
     private Texture bulletPart3BTexture;
     private Texture bulletPart4ATexture;
+    private Texture whitePixelTexture;
     private TextureRegion[] heartRegions;
     private TextureRegion blueDiamondRegion;
+    private TextureRegion whitePixelRegion;
     private final Map<String, TextureRegion[]> dodgeBarsByColor = new HashMap<String, TextureRegion[]>();
     private final Map<BulletStyle, TextureRegion> bulletRegions = new HashMap<BulletStyle, TextureRegion>();
 
@@ -110,8 +112,19 @@ public class AssetManager implements Disposable {
         }
         loadUiTextures();
         loadBulletTextures();
+        loadWhitePixel();
         loadFonts();
         loaded = true;
+    }
+
+    private void loadWhitePixel() {
+        Pixmap px = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        px.setColor(Color.WHITE);
+        px.fill();
+        whitePixelTexture = new Texture(px);
+        whitePixelTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        whitePixelRegion = new TextureRegion(whitePixelTexture);
+        px.dispose();
     }
 
     /**
@@ -379,6 +392,11 @@ public class AssetManager implements Disposable {
         return blueDiamondRegion;
     }
 
+    public TextureRegion getWhitePixelRegion() {
+        ensureLoaded();
+        return whitePixelRegion;
+    }
+
     public TextureRegion[] getDodgeBarRegions(String caliberColorKey) {
         ensureLoaded();
         if (caliberColorKey != null) {
@@ -440,9 +458,14 @@ public class AssetManager implements Disposable {
             bulletPart4ATexture.dispose();
             bulletPart4ATexture = null;
         }
+        if (whitePixelTexture != null) {
+            whitePixelTexture.dispose();
+            whitePixelTexture = null;
+        }
         bulletRegions.clear();
         heartRegions = null;
         blueDiamondRegion = null;
+        whitePixelRegion = null;
         dodgeBarsByColor.clear();
 
         if (hudSmallFont != null) {

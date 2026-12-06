@@ -41,6 +41,7 @@ public class BannerTransitionState implements HudState {
     @Override
     public void update(HudFacade context, float delta) {
         context.getCombatHudGroup().update(delta);
+        context.getDialogueBoxWidget().update(delta);
         elapsed += delta;
         if (elapsed >= TOTAL_DURATION) {
             context.returnToCombatState();
@@ -50,11 +51,13 @@ public class BannerTransitionState implements HudState {
     @Override
     public void render(HudFacade context, SpriteBatch batch) {
         context.getCombatHudGroup().render(batch);
+        context.getCombatState().renderTutorialObjectiveHint(context, batch);
 
         String shopPrompt = context.getShopPromptText();
         if (shopPrompt != null && !shopPrompt.isEmpty()) {
             context.getCombatState().renderShopPrompt(context, batch);
         }
+        context.getDialogueBoxWidget().render(batch);
 
         float alpha;
         float slideOffsetY = 0f;

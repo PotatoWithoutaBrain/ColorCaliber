@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 /**
  * Active gameplay HUD state rendering corner widgets while leaving the central arena clear.
@@ -13,6 +14,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 public class CombatHudState implements HudState {
 
     private final GlyphLayout shopLayout = new GlyphLayout();
+    private final GlyphLayout hintLayout = new GlyphLayout();
+    private final GlyphLayout skipLayout = new GlyphLayout();
 
     @Override
     public void enter(HudFacade context) {
@@ -21,12 +24,55 @@ public class CombatHudState implements HudState {
     @Override
     public void update(HudFacade context, float delta) {
         context.getCombatHudGroup().update(delta);
+        context.getDialogueBoxWidget().update(delta);
     }
 
     @Override
     public void render(HudFacade context, SpriteBatch batch) {
         context.getCombatHudGroup().render(batch);
+        renderTutorialObjectiveHint(context, batch);
         renderShopPrompt(context, batch);
+        context.getDialogueBoxWidget().render(batch);
+    }
+
+    protected void renderTutorialObjectiveHint(HudFacade context, SpriteBatch batch) {
+        if (context.getDialogueBoxWidget().isVisible()) {
+            return;
+        }
+        String hint = context.getTutorialObjectiveHint();
+        if (hint == null || hint.isEmpty()) {
+            return;
+        }
+        AssetManager assets = AssetManager.getInstance();
+        BitmapFont font = assets.getHudSmallFont();
+        TextureRegion px = assets.getWhitePixelRegion();
+
+        String skipBadge = "[ESC / TAB] SKIP TUTORIAL";
+        hintLayout.setText(font, hint);
+        skipLayout.setText(font, skipBadge);
+
+        float boxW = Math.max(hintLayout.width, skipLayout.width) + 32f;
+        float boxH = 44f;
+        float boxX = (GameManager.WORLD_WIDTH - boxW) * 0.5f;
+        float boxY = GameManager.WORLD_HEIGHT - 56f;
+
+        if (px != null) {
+            batch.setColor(0.03f, 0.03f, 0.10f, 0.86f);
+            batch.draw(px, boxX, boxY, boxW, boxH);
+            batch.setColor(0.08f, 0.96f, 1.0f, 0.85f);
+            batch.draw(px, boxX, boxY, boxW, 2f);
+            batch.draw(px, boxX, boxY + boxH - 2f, boxW, 2f);
+            batch.draw(px, boxX, boxY, 2f, boxH);
+            batch.draw(px, boxX + boxW - 2f, boxY, 2f, boxH);
+            batch.setColor(Color.WHITE);
+        }
+
+        font.setColor(1.0f, 0.88f, 0.34f, 1f);
+        font.draw(batch, hintLayout, (GameManager.WORLD_WIDTH - hintLayout.width) * 0.5f, boxY + boxH - 9f);
+
+        font.setColor(0.55f, 0.90f, 1.0f, 0.88f);
+        font.draw(batch, skipLayout, (GameManager.WORLD_WIDTH - skipLayout.width) * 0.5f, boxY + 17f);
+        font.setColor(Color.WHITE);
     }
 
     protected void renderShopPrompt(HudFacade context, SpriteBatch batch) {

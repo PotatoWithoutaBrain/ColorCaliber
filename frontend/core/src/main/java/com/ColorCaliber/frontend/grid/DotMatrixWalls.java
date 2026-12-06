@@ -18,6 +18,8 @@ public class DotMatrixWalls {
     private static final Color CRIMSON_BRIGHT = new Color(1.0f, 0.32f, 0.36f, 1f);
     private static final Color EMERALD_LED = new Color(0.08f, 0.94f, 0.50f, 1f);
     private static final Color CYAN_LED = new Color(0.05f, 0.92f, 1.0f, 1f);
+    private static final Color MAGENTA_LED = new Color(1.0f, 0.16f, 0.82f, 1f);
+    private static final Color PURPLE_LED = new Color(0.64f, 0.20f, 1.0f, 1f);
     private static final Color SHIP_LEFT_HULL = new Color(0.05f, 0.94f, 1.0f, 1f);
     private static final Color SHIP_RIGHT_HULL = new Color(1.0f, 0.18f, 0.82f, 1f);
     private static final Color SHIP_GUN_CHARGE = new Color(1.0f, 0.30f, 0.12f, 1f);
@@ -78,98 +80,134 @@ public class DotMatrixWalls {
 
     private final Color scratch = new Color();
 
-    private static final Map<Character, String[]> FONT_3ROW = new HashMap<Character, String[]>();
+    private static final Map<Character, String[]> FONT_5ROW = new HashMap<Character, String[]>();
 
     static {
-        FONT_3ROW.put('L', new String[] {
-            "#.",
-            "#.",
-            "##"
+        FONT_5ROW.put('L', new String[] {
+            "#..",
+            "#..",
+            "#..",
+            "#..",
+            "###"
         });
-        FONT_3ROW.put('V', new String[] {
+        FONT_5ROW.put('V', new String[] {
+            "#.#",
+            "#.#",
             "#.#",
             "#.#",
             ".#."
         });
-        FONT_3ROW.put('E', new String[] {
+        FONT_5ROW.put('E', new String[] {
             "###",
+            "#..",
             "##.",
+            "#..",
             "###"
         });
-        FONT_3ROW.put('W', new String[] {
+        FONT_5ROW.put('W', new String[] {
+            "#...#",
+            "#...#",
             "#.#.#",
-            "#.#.#",
-            ".#.#."
+            "##.##",
+            "#...#"
         });
-        FONT_3ROW.put('I', new String[] {
+        FONT_5ROW.put('I', new String[] {
             "###",
+            ".#.",
+            ".#.",
             ".#.",
             "###"
         });
-        FONT_3ROW.put('N', new String[] {
+        FONT_5ROW.put('N', new String[] {
             "#..#",
             "##.#",
-            "#.##"
+            "#.##",
+            "#..#",
+            "#..#"
         });
-        FONT_3ROW.put(' ', new String[] {
+        FONT_5ROW.put(' ', new String[] {
+            "..",
+            "..",
             "..",
             "..",
             ".."
         });
-        FONT_3ROW.put('0', new String[] {
+        FONT_5ROW.put('0', new String[] {
             "###",
+            "#.#",
+            "#.#",
             "#.#",
             "###"
         });
-        FONT_3ROW.put('1', new String[] {
-            "##",
-            ".#",
-            ".#"
-        });
-        FONT_3ROW.put('2', new String[] {
-            ".##",
+        FONT_5ROW.put('1', new String[] {
+            ".#.",
+            "##.",
+            ".#.",
             ".#.",
             "###"
         });
-        FONT_3ROW.put('3', new String[] {
-            "###",
-            ".##",
-            "###"
-        });
-        FONT_3ROW.put('4', new String[] {
-            "#.#",
-            "###",
-            "..#"
-        });
-        FONT_3ROW.put('5', new String[] {
-            "###",
-            "##.",
-            ".##"
-        });
-        FONT_3ROW.put('6', new String[] {
-            "#..",
-            "###",
-            "###"
-        });
-        FONT_3ROW.put('7', new String[] {
+        FONT_5ROW.put('2', new String[] {
             "###",
             "..#",
-            ".#."
-        });
-        FONT_3ROW.put('8', new String[] {
             "###",
-            "###",
+            "#..",
             "###"
         });
-        FONT_3ROW.put('9', new String[] {
+        FONT_5ROW.put('3', new String[] {
             "###",
+            "..#",
             "###",
+            "..#",
+            "###"
+        });
+        FONT_5ROW.put('4', new String[] {
+            "#.#",
+            "#.#",
+            "###",
+            "..#",
             "..#"
         });
-        FONT_3ROW.put('!', new String[] {
+        FONT_5ROW.put('5', new String[] {
+            "###",
+            "#..",
+            "###",
+            "..#",
+            "###"
+        });
+        FONT_5ROW.put('6', new String[] {
+            "###",
+            "#..",
+            "###",
+            "#.#",
+            "###"
+        });
+        FONT_5ROW.put('7', new String[] {
+            "###",
+            "..#",
+            "..#",
+            ".#.",
+            ".#."
+        });
+        FONT_5ROW.put('8', new String[] {
+            "###",
+            "#.#",
+            "###",
+            "#.#",
+            "###"
+        });
+        FONT_5ROW.put('9', new String[] {
+            "###",
+            "#.#",
+            "###",
+            "..#",
+            "###"
+        });
+        FONT_5ROW.put('!', new String[] {
             "#",
             "#",
-            "."
+            "#",
+            ".",
+            "#"
         });
     }
 
@@ -366,25 +404,26 @@ public class DotMatrixWalls {
         String upper = text.toUpperCase();
         int totalCols = 0;
         for (int i = 0; i < upper.length(); i++) {
-            String[] glyph = FONT_3ROW.get(upper.charAt(i));
-            if (glyph == null) glyph = FONT_3ROW.get(' ');
+            String[] glyph = FONT_5ROW.get(upper.charAt(i));
+            if (glyph == null) glyph = FONT_5ROW.get(' ');
             totalCols += glyph[0].length();
             if (i < upper.length() - 1) {
                 totalCols += 1;
             }
         }
         this.textWidth = Math.max(1, totalCols);
-        this.textBitmap = new boolean[this.textWidth][3];
+        this.textBitmap = new boolean[this.textWidth][WALL_HEIGHT];
 
         int cursor = 0;
         for (int i = 0; i < upper.length(); i++) {
-            String[] glyph = FONT_3ROW.get(upper.charAt(i));
-            if (glyph == null) glyph = FONT_3ROW.get(' ');
+            String[] glyph = FONT_5ROW.get(upper.charAt(i));
+            if (glyph == null) glyph = FONT_5ROW.get(' ');
             int gw = glyph[0].length();
             for (int gx = 0; gx < gw; gx++) {
-                textBitmap[cursor + gx][2] = (glyph[0].charAt(gx) == '#');
-                textBitmap[cursor + gx][1] = (glyph[1].charAt(gx) == '#');
-                textBitmap[cursor + gx][0] = (glyph[2].charAt(gx) == '#');
+                for (int r = 0; r < WALL_HEIGHT; r++) {
+                    int z = (WALL_HEIGHT - 1) - r;
+                    textBitmap[cursor + gx][z] = (glyph[r].charAt(gx) == '#');
+                }
             }
             cursor += gw + 1;
         }
@@ -666,7 +705,7 @@ public class DotMatrixWalls {
     }
 
     private void updateLevelUpAnimation() {
-        float flashPhaseEnd = 0.44f;
+        float flashPhaseEnd = 0.56f;
         float scrollSpeedColsPerSec = 18.0f;
         int totalSteps = totalWidth + textWidth + 2;
         float scrollDuration = totalSteps / scrollSpeedColsPerSec;
@@ -685,13 +724,30 @@ public class DotMatrixWalls {
 
         if (modeTimer < flashPhaseEnd) {
             float k = modeTimer / flashPhaseEnd;
-            float pulse = Math.abs(MathUtils.sin(k * MathUtils.PI * 2f));
-            float brightness = 0.30f + 0.70f * pulse;
+            float pulse = Math.abs(MathUtils.sin(k * MathUtils.PI * 3f));
+            float brightness = 0.35f + 0.65f * pulse;
+            int colorPhase = (int) (modeTimer * 12f);
             for (int u = 0; u < totalWidth; u++) {
-                float wave = 0.85f + 0.15f * MathUtils.sin(u * 0.4f - modeTimer * 18f);
+                float wave = 0.85f + 0.15f * MathUtils.sin(u * 0.45f - modeTimer * 20f);
                 for (int z = 0; z < WALL_HEIGHT; z++) {
-                    float rowMult = (z >= 1 && z <= 3) ? 1.0f : 0.65f;
-                    setLed(u, z, GOLD_LED, brightness * wave * rowMult);
+                    int paletteIdx = (u + z + colorPhase) % 4;
+                    Color flashColor;
+                    switch (paletteIdx) {
+                        case 0:
+                            flashColor = CYAN_LED;
+                            break;
+                        case 1:
+                            flashColor = MAGENTA_LED;
+                            break;
+                        case 2:
+                            flashColor = PURPLE_LED;
+                            break;
+                        default:
+                            flashColor = GOLD_LED;
+                            break;
+                    }
+                    float rowMult = (z >= 1 && z <= 3) ? 1.0f : 0.82f;
+                    setLed(u, z, flashColor, brightness * wave * rowMult);
                 }
             }
             return;
@@ -708,24 +764,25 @@ public class DotMatrixWalls {
 
                 if (distAfterText >= 3 && distAfterText <= 11) {
                     float falloff = 1.0f - (distAfterText - 3f) / 9f;
-                    int waveRow = 1 + ((u + step) % 3);
+                    int waveRow = (u + step) % WALL_HEIGHT;
                     if ((u + step) % 2 == 0) {
-                        setLed(u, waveRow, AMBER_SPARKLE, 0.55f * falloff);
+                        Color spark = ((u + step) % 4 == 0) ? CYAN_LED : MAGENTA_LED;
+                        setLed(u, waveRow, spark, 0.58f * falloff);
                     }
                     if (distAfterText == 4 || distAfterText == 7) {
-                        int altRow = 1 + ((u * 2 + step) % 3);
-                        setLed(u, altRow, GOLD_LED, 0.72f * falloff);
+                        int altRow = (u * 2 + step) % WALL_HEIGHT;
+                        setLed(u, altRow, AMBER_SPARKLE, 0.72f * falloff);
                     }
                 }
 
                 if (distBeforeText >= 2 && distBeforeText <= 12) {
                     float falloff = 1.0f - (distBeforeText - 2f) / 11f;
-                    int waveZ = 1 + Math.round(1.0f + MathUtils.sin((u * 0.55f) - st * 11f));
-                    waveZ = MathUtils.clamp(waveZ, 1, 3);
-                    setLed(u, waveZ, GOLD_LED, 0.68f * falloff);
+                    int waveZ = Math.round(2.0f + 1.8f * MathUtils.sin((u * 0.55f) - st * 11f));
+                    waveZ = MathUtils.clamp(waveZ, 0, WALL_HEIGHT - 1);
+                    setLed(u, waveZ, ((u + step) % 2 == 0) ? GOLD_LED : CYAN_LED, 0.68f * falloff);
                     if ((u + step) % 3 == 0) {
-                        int sparkZ = 1 + ((u + step) % 3);
-                        setLed(u, sparkZ, AMBER_SPARKLE, 0.45f * falloff);
+                        int sparkZ = (u + step) % WALL_HEIGHT;
+                        setLed(u, sparkZ, MAGENTA_LED, 0.45f * falloff);
                     }
                 }
             }
@@ -735,9 +792,9 @@ public class DotMatrixWalls {
                 for (int tx = 0; tx < textWidth; tx++) {
                     int u = textStartU + tx;
                     if (u < 0 || u >= totalWidth) continue;
-                    for (int rowIdx = 0; rowIdx < 3; rowIdx++) {
+                    for (int rowIdx = 0; rowIdx < WALL_HEIGHT; rowIdx++) {
                         if (textBitmap[tx][rowIdx]) {
-                            setLed(u, rowIdx + 1, GOLD_LED, glowShimmer);
+                            setLed(u, rowIdx, GOLD_LED, glowShimmer);
                         }
                     }
                 }
@@ -749,7 +806,7 @@ public class DotMatrixWalls {
         float fade = Math.max(0f, 1.0f - ft);
         for (int u = 0; u < totalWidth; u++) {
             float shimmer = 0.55f + 0.45f * MathUtils.sin(u * 0.6f + modeTimer * 12f);
-            for (int z = 1; z <= 3; z++) {
+            for (int z = 0; z < WALL_HEIGHT; z++) {
                 setLed(u, z, GOLD_LED, fade * fade * shimmer * 0.65f);
             }
         }

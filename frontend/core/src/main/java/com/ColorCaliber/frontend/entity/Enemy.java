@@ -55,7 +55,7 @@ public class Enemy extends Entity implements Poolable {
     private static final float LASER_FIRE_DURATION = 0.35f;
     private static final float LASER_LENGTH = 1400f;
     private static final float LASER_HALF_WIDTH = 14f;
-    private static final float LASER_DAMAGE = 25f;
+    private static final float LASER_DAMAGE = 1f;
 
     private EnemyType type;
     private float hp;

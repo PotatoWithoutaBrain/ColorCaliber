@@ -274,7 +274,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             } else {
                 if (bullet.getBounds().overlaps(player.getBounds())) {
                     if (!player.isDodgeRolling()) {
-                        player.takeDamage(bullet.getDamage());
+                        player.takeDamage(1f);
                         bullet.setActive(false);
                     }
                 }
@@ -285,7 +285,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
             Enemy enemy = activeEnemies.get(j);
             if (enemy.isActive() && !enemy.isInvulnerable() && enemy.getBounds().overlaps(player.getBounds())) {
                 if (!player.isDodgeRolling()) {
-                    player.applyRedGridDamage(12f);
+                    player.applyRedGridDamage(1f);
                 }
             }
         }

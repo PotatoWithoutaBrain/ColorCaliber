@@ -219,3 +219,24 @@ Lock in
 
 * **HUD Allocation, Overlapping UI & Resource Cleanup** (`PlayingState.java`, `AssetManager.java`, `Main.java`):
   * Removed overlapping placeholder `ShapeRenderer` HP/dash bars, reused pre-allocated `GlyphLayout`s across all HUD widgets/states to prevent per-frame GC allocations, and disposed all HUD textures/fonts in `Main.dispose()` via `AssetManager.dispose()`.
+
+## [06-12-2026] - Jovan - Tutorial Flow, Protagonist "Tian", Level 1 Transition & LVL 2 Wall Fix
+
+### Added
+
+* **Dialogue-to-Task Tutorial Gating & Compact HUD Hint** (`BriefedTutorialStepState.java`, `HudFacade.java`, `CombatHudState.java`, `BannerTransitionState.java`):
+  * Added `BriefedTutorialStepState` to lock actions while `DialogueBoxWidget` is open, hide the box (`hideDialogue()`) on dismiss so the arena stays clear, and show a compact top-center objective & `[ESC / TAB] SKIP TUTORIAL` hint via `setTutorialObjectiveHint(...)`.
+* **Multi-Color Synthwave Level Start Flash** (`ColourGridArena.java`, `GridCell.java`, `WallIndicatorIntroState.java`, `GridRevealIntroState.java`, `DotMatrixWalls.java`):
+  * Added `triggerColorfulWaveFlash(...)` and updated `renderSynthwaveRevealOverlay(...)` (including dormant tiles) and wall level-up flashes to pulse neon cyan, magenta, purple, and gold across the floor and perimeter into Level 1's BPM grid reveal.
+
+### Changed
+
+* **Focused 6-Step Tutorial for "Tian"** (`DialogueStep.java`, `DialogueBoxWidget.java`, `PlayerSlowSpawnState.java`, `MovementStep.java`, `PrimaryShootStep.java`, `DashStep.java`, `HazardAndDiamondStep.java`, `PracticeCombatStep.java`):
+  * Updated dialogue/labels to **`Tian`**, removed secondary weapons and `WeaponSwitchStep.java` (primary Gun only), and made `PracticeCombatStep` jump straight into Level 1 as soon as the single training drone is defeated.
+
+### Fixed
+
+* **Post-Tutorial Level 1 Wave 1 & Pattern Reveal Skip** (`TutorialState.java`):
+  * Moved `cleanupTutorialResources()` ahead of `gameManager.startNewGame()` and guarded `TutorialState.exit()` with `finished` so exiting the tutorial no longer resets `LevelPacingController` or skips to Wave 2 with unrevealed tiles.
+* **"LVL 2" Dot-Matrix Wall Lettering** (`DotMatrixWalls.java`):
+  * Upgraded `FONT_3ROW` to full-height 5-row `FONT_5ROW` across `WALL_HEIGHT = 5` in `buildTextBitmap(...)` and `updateLevelUpAnimation(...)` so `'2'` and level banners render clearly across the raised walls.

@@ -254,6 +254,25 @@ public class ColourGridArena implements BeatListener {
         this.stageFlashTimer = Math.max(this.stageFlashTimer, clamped);
     }
 
+    /**
+     * Pulses both the outer stage perimeter and every floor tile with a multi-color
+     * synthwave pattern flash (used during dramatic level transitions such as Level 1 start).
+     */
+    public void triggerColorfulWaveFlash(float duration) {
+        float clamped = Math.max(0.18f, duration);
+        triggerStageSynthwaveFlash(clamped);
+        float centerC = (cols - 1) * 0.5f;
+        float centerR = (rows - 1) * 0.5f;
+        float maxDist = Math.max(1f, centerC + centerR);
+        for (int c = 0; c < cols; c++) {
+            for (int r = 0; r < rows; r++) {
+                float dist = (Math.abs(c - centerC) + Math.abs(r - centerR)) / maxDist;
+                float cellDur = clamped * (0.65f + 0.35f * (1f - dist));
+                cells[c][r].triggerSynthwavePulse(cellDur);
+            }
+        }
+    }
+
     public LevelGridPattern createGridPatternSnapshot() {
         return new LevelGridPattern(currentRound, this);
     }
@@ -464,9 +483,9 @@ public class ColourGridArena implements BeatListener {
             if (feetCell != null) {
                 GridType type = feetCell.getCurrentType();
                 if (hazardsEnabled && type == GridType.RED) {
-                    player.applyRedGridDamage(10f);
+                    player.applyRedGridDamage(1f);
                 } else if (isSafeZone(type)) {
-                    player.heal(12f * delta);
+                    player.heal(0.35f * delta);
                 }
             }
         }
@@ -992,18 +1011,23 @@ public class ColourGridArena implements BeatListener {
 
         if (stageFlashTimer > 0f) {
             float alpha = MathUtils.clamp(stageFlashTimer / Math.max(0.05f, stageFlashDuration), 0f, 1f);
-            float thick = 3.0f + alpha * 4.5f;
-            shapeRenderer.setColor(0.08f, 0.96f, 1.0f, alpha * 0.85f);
+            float thick = 3.2f + alpha * 4.8f;
+            int borderPhase = (int) (stageFlashTimer * 14f) % 4;
+            float r1 = (borderPhase == 0) ? 0.08f : (borderPhase == 1 ? 1.0f : (borderPhase == 2 ? 0.64f : 1.0f));
+            float g1 = (borderPhase == 0) ? 0.96f : (borderPhase == 1 ? 0.16f : (borderPhase == 2 ? 0.20f : 0.86f));
+            float b1 = (borderPhase == 0) ? 1.0f  : (borderPhase == 1 ? 0.82f : (borderPhase == 2 ? 1.0f  : 0.24f));
+
+            shapeRenderer.setColor(r1, g1, b1, alpha * 0.90f);
             shapeRenderer.rectLine(floorBottomX, floorBottomY, floorRightX, floorRightY, thick);
             shapeRenderer.rectLine(floorRightX, floorRightY, floorTopX, floorTopY, thick);
             shapeRenderer.rectLine(floorTopX, floorTopY, floorLeftX, floorLeftY, thick);
             shapeRenderer.rectLine(floorLeftX, floorLeftY, floorBottomX, floorBottomY, thick);
 
-            shapeRenderer.setColor(1.0f, 0.20f, 0.85f, alpha * 0.45f);
-            shapeRenderer.rectLine(floorBottomX, floorBottomY, floorRightX, floorRightY, thick * 2.0f);
-            shapeRenderer.rectLine(floorRightX, floorRightY, floorTopX, floorTopY, thick * 2.0f);
-            shapeRenderer.rectLine(floorTopX, floorTopY, floorLeftX, floorLeftY, thick * 2.0f);
-            shapeRenderer.rectLine(floorLeftX, floorLeftY, floorBottomX, floorBottomY, thick * 2.0f);
+            shapeRenderer.setColor(1.0f - r1 * 0.5f, 0.22f, 0.92f, alpha * 0.48f);
+            shapeRenderer.rectLine(floorBottomX, floorBottomY, floorRightX, floorRightY, thick * 2.1f);
+            shapeRenderer.rectLine(floorRightX, floorRightY, floorTopX, floorTopY, thick * 2.1f);
+            shapeRenderer.rectLine(floorTopX, floorTopY, floorLeftX, floorLeftY, thick * 2.1f);
+            shapeRenderer.rectLine(floorLeftX, floorLeftY, floorBottomX, floorBottomY, thick * 2.1f);
         }
 
         for (int i = 0; i < fallingRedAttacks.size(); i++) {

@@ -7,19 +7,19 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 
 /**
- * Renders 4 pixel-art heart slots representing up to 8 half-heart life units,
+ * Renders 5 pixel-art heart slots representing up to 10 half-heart life units,
  * with a brief red/white flash and horizontal shake when damaged.
  */
 public class HeartVitalityWidget extends HudWidget {
 
-    private static final int HEART_SLOTS = 4;
+    private static final int HEART_SLOTS = 5;
     private static final int PIXEL_SCALE = 3;
     private static final float HEART_SIZE = AssetManager.HEART_W * PIXEL_SCALE; // 36px
     private static final float HEART_GAP = 6f;
     private static final float DAMAGE_FLASH_DURATION = 0.25f;
 
-    private int currentLives = 8;
-    private int maxLives = 8;
+    private int currentLives = 10;
+    private int maxLives = 10;
     private float damageFlashTimer = 0f;
 
     public HeartVitalityWidget(float x, float y) {

@@ -28,6 +28,7 @@ public class GridRevealIntroState implements LevelIntroState {
         int round = context.getRoundNumber();
 
         gm.updateWaveCountdownText("INITIALIZING GRID...");
+        arena.triggerColorfulWaveFlash(round == 1 ? 0.85f : 0.45f);
 
         GridRevealStrategy strategy = selectStrategyForRound(round);
         LevelGridPattern patternSnapshot = arena.createGridPatternSnapshot();

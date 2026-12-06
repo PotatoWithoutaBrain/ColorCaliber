@@ -120,6 +120,7 @@ public class GridCell {
             }
             shapeRenderer.triangle(isoX, isoY + baseHh, isoX - baseHw, isoY, isoX + baseHw, isoY);
             shapeRenderer.triangle(isoX, isoY - baseHh, isoX - baseHw, isoY, isoX + baseHw, isoY);
+            renderSynthwaveRevealOverlay(shapeRenderer, baseHw, baseHh);
             return;
         }
 
@@ -267,19 +268,33 @@ public class GridCell {
             return;
         }
         float alpha = Math.min(1f, synthwaveFlashTimer / Math.max(0.05f, synthwaveFlashDuration));
-        boolean cyanAccent = ((col + row) % 2 == 0);
-        float r = cyanAccent ? 0.10f : 1.0f;
-        float g = cyanAccent ? 0.95f : 0.22f;
-        float b = cyanAccent ? 1.0f : 0.85f;
+        int phase = Math.abs(col + row + (int) (pulseTimer * 1.6f)) % 4;
+        float r;
+        float g;
+        float b;
+        switch (phase) {
+            case 0: // Neon Cyan
+                r = 0.08f; g = 0.96f; b = 1.0f;
+                break;
+            case 1: // Synthwave Magenta
+                r = 1.0f; g = 0.16f; b = 0.82f;
+                break;
+            case 2: // Electric Purple
+                r = 0.64f; g = 0.20f; b = 1.0f;
+                break;
+            default: // Arcade Gold
+                r = 1.0f; g = 0.86f; b = 0.24f;
+                break;
+        }
 
         // Translucent neon fill pulse
-        sr.setColor(r, g, b, alpha * 0.34f);
+        sr.setColor(r, g, b, alpha * 0.42f);
         sr.triangle(isoX, isoY + hh, isoX - hw, isoY, isoX + hw, isoY);
         sr.triangle(isoX, isoY - hh, isoX - hw, isoY, isoX + hw, isoY);
 
         // Bright synthwave diamond outline
-        float lineW = 1.6f + alpha * 1.4f;
-        sr.setColor(r, g, b, alpha * 0.95f);
+        float lineW = 1.8f + alpha * 1.6f;
+        sr.setColor(r, g, b, alpha * 0.98f);
         sr.rectLine(isoX, isoY + hh, isoX + hw, isoY, lineW);
         sr.rectLine(isoX + hw, isoY, isoX, isoY - hh, lineW);
         sr.rectLine(isoX, isoY - hh, isoX - hw, isoY, lineW);

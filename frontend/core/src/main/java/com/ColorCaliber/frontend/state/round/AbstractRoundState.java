@@ -39,7 +39,7 @@ public abstract class AbstractRoundState implements RoundState {
 
     protected void transitionToNextRound(RoundManager context, RoundState nextRound) {
         GameManager gm = context.getGameManager();
-        gm.getPlayer().heal(100f);
+        gm.getPlayer().heal(2f);
         context.setState(nextRound, true);
         AudioManager.getInstance().playUpgradeSound();
         gm.showNotification(nextRound.getAdvanceNotification(), nextRound.getAdvanceNotificationDuration());

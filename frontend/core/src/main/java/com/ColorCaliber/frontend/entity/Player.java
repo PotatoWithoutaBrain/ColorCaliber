@@ -4,6 +4,7 @@ import com.ColorCaliber.frontend.animation.DirectionalAnimation;
 import com.ColorCaliber.frontend.hud.HudEventListener;
 import com.ColorCaliber.frontend.manager.AssetManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
+import com.ColorCaliber.frontend.state.tutorial.TutorialEventListener;
 import com.ColorCaliber.frontend.weapon.ShotgunWeapon;
 import com.ColorCaliber.frontend.weapon.SimpleWeapon;
 import com.ColorCaliber.frontend.weapon.SmgWeapon;
@@ -81,21 +82,24 @@ public class Player extends Entity implements Disposable {
     private boolean weaponUpgraded;
 
     private HudEventListener hudListener;
+    private TutorialEventListener tutorialListener;
     private int lastNotifiedLives = MAX_LIVES;
     private float lastNotifiedDodgeCharge = 1f;
+    private float dropOffsetY = 0f;
+    private boolean spawnTintActive = false;
 
     private final float arenaWidth;
     private final float arenaHeight;
 
     private DirectionalAnimation directionalAnimation;
 
-    public static final int MAX_LIVES = 8;
+    public static final int MAX_LIVES = 10;
 
     public Player(float startX, float startY, float arenaWidth, float arenaHeight) {
         super(startX, startY, DEFAULT_SIZE, DEFAULT_SIZE, new Color(0.2f, 0.9f, 0.35f, 1f));
         this.arenaWidth = arenaWidth;
         this.arenaHeight = arenaHeight;
-        this.maxHp = 500f;
+        this.maxHp = 10f;
         this.hp = maxHp;
         this.speedMultiplier = 1f;
         this.aimAngleRad = MathUtils.PI * 0.5f; // facing straight up by default
@@ -140,6 +144,8 @@ public class Player extends Entity implements Disposable {
         this.dodgeRollJustPressed = false;
         this.rollDirX = 0f;
         this.rollDirY = 0f;
+        this.dropOffsetY = 0f;
+        this.spawnTintActive = false;
         for (int i = 0; i < TRAIL_COUNT; i++) {
             trailAlpha[i] = 0f;
         }
@@ -159,6 +165,22 @@ public class Player extends Entity implements Disposable {
     public void setHudListener(HudEventListener hudListener) {
         this.hudListener = hudListener;
         notifyAllHudStats();
+    }
+
+    public void setTutorialListener(TutorialEventListener tutorialListener) {
+        this.tutorialListener = tutorialListener;
+    }
+
+    public void setDropOffsetY(float dropOffsetY) {
+        this.dropOffsetY = dropOffsetY;
+    }
+
+    public float getDropOffsetY() {
+        return dropOffsetY;
+    }
+
+    public void setSpawnTintActive(boolean spawnTintActive) {
+        this.spawnTintActive = spawnTintActive;
     }
 
     public void notifyAllHudStats() {
@@ -321,6 +343,9 @@ public class Player extends Entity implements Disposable {
             trailY[i] = y;
             trailAlpha[i] = 0f;
         }
+        if (tutorialListener != null) {
+            tutorialListener.onPlayerDashed();
+        }
     }
 
     public void startJump(int tiles) {
@@ -389,6 +414,10 @@ public class Player extends Entity implements Disposable {
 
             x += velX * delta;
             y += velY * delta;
+            if (tutorialListener != null && (Math.abs(velX) > 2f || Math.abs(velY) > 2f)) {
+                float moved = (float) Math.sqrt(velX * velX + velY * velY) * delta;
+                tutorialListener.onPlayerMoved(moved);
+            }
         }
 
         x = MathUtils.clamp(x, 0f, arenaWidth - width);
@@ -426,8 +455,12 @@ public class Player extends Entity implements Disposable {
 
         float gunTipX = getCenterX() + MathUtils.cos(aimAngleRad) * (width * 0.6f);
         float gunTipY = getCenterY() + MathUtils.sin(aimAngleRad) * (height * 0.6f);
+        boolean wasReady = weapon.getCooldownTimer() <= 0f;
         weapon.tryFire(gunTipX, gunTipY, aimAngleRad, shootJustPressed, shootHeld,
             bulletPool, arenaWidth, arenaHeight);
+        if (wasReady && weapon.getCooldownTimer() > 0f && tutorialListener != null) {
+            tutorialListener.onPlayerShot(getWeaponDisplayName());
+        }
     }
 
     public void takeDamage(float amount) {
@@ -454,11 +487,25 @@ public class Player extends Entity implements Disposable {
         notifyLivesIfChanged();
     }
 
+    public void chooseSimpleWeapon() {
+        this.weapon = new SimpleWeapon();
+        this.weaponUpgraded = false;
+        if (hudListener != null) {
+            hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+        }
+        if (tutorialListener != null) {
+            tutorialListener.onWeaponSwitched(getWeaponDisplayName());
+        }
+    }
+
     public void chooseShotgun() {
         this.weapon = new ShotgunWeapon();
         this.weaponUpgraded = true;
         if (hudListener != null) {
             hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+        }
+        if (tutorialListener != null) {
+            tutorialListener.onWeaponSwitched(getWeaponDisplayName());
         }
     }
 
@@ -467,6 +514,9 @@ public class Player extends Entity implements Disposable {
         this.weaponUpgraded = true;
         if (hudListener != null) {
             hudListener.onWeaponChanged(getWeaponDisplayName(), getCaliberColorKey());
+        }
+        if (tutorialListener != null) {
+            tutorialListener.onWeaponSwitched(getWeaponDisplayName());
         }
     }
 
@@ -487,7 +537,7 @@ public class Player extends Entity implements Disposable {
     public void render(SpriteBatch batch) {
         if (directionalAnimation != null) {
             float drawX = x + (width - SPRITE_RENDER_SIZE) * 0.5f;
-            float drawY = y;
+            float drawY = y + dropOffsetY;
 
             // Render ghost trail / afterimages during dodge roll
             if (isDodgeRolling) {
@@ -513,6 +563,8 @@ public class Player extends Entity implements Disposable {
                 drawX = x + (width - renderW) * 0.5f;
                 // Invincibility shimmer color (cyan/white glow)
                 batch.setColor(0.70f, 0.90f, 1f, 0.95f);
+            } else if (spawnTintActive) {
+                batch.setColor(0.75f, 0.96f, 1.0f, 0.95f);
             } else if (hitFlashTimer > 0f) {
                 batch.setColor(1f, 0.4f, 0.4f, 1f);
             } else {
