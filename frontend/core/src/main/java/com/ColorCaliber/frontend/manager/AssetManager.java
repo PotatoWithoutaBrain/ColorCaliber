@@ -79,6 +79,7 @@ public class AssetManager implements Disposable {
     private Texture dodgeBarAtlasTexture;
     private Texture bulletPart3ATexture;
     private Texture bulletPart3BTexture;
+    private Texture bulletPart3CTexture;
     private Texture bulletPart4ATexture;
     private Texture whitePixelTexture;
     private TextureRegion[] heartRegions;
@@ -154,6 +155,14 @@ public class AssetManager implements Disposable {
             bulletRegions.put(BulletStyle.PLAYER_GUN, sliceBulletTile(bulletPart3BTexture, 16, 0));
             // Rapid SMG: Neon Green narrow rapid-fire dart/needle (row 8, col 0)
             bulletRegions.put(BulletStyle.PLAYER_SMG, sliceBulletTile(bulletPart3BTexture, 0, 8));
+        }
+
+        FileHandle part3C = Gdx.files.internal("Bullet 24x24 Free Part 3C.png");
+        if (part3C.exists()) {
+            bulletPart3CTexture = new Texture(part3C);
+            bulletPart3CTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+            // Farrel Yanuar Pet: Unique Lavender/Violet plasma bolt (row 2, col 8)
+            bulletRegions.put(BulletStyle.PET_FARREL, sliceBulletTile(bulletPart3CTexture, 8, 2));
         }
 
         FileHandle part4A = Gdx.files.internal("Bullet 24x24 Free Part 4A.png");
@@ -453,6 +462,10 @@ public class AssetManager implements Disposable {
         if (bulletPart3BTexture != null) {
             bulletPart3BTexture.dispose();
             bulletPart3BTexture = null;
+        }
+        if (bulletPart3CTexture != null) {
+            bulletPart3CTexture.dispose();
+            bulletPart3CTexture = null;
         }
         if (bulletPart4ATexture != null) {
             bulletPart4ATexture.dispose();

@@ -20,7 +20,8 @@ public class GameOverState implements GameState {
 
     private static final float GAME_OVER_CARD_DELAY = 2.8f;
     private static final float CARD_FADE_DURATION = 0.45f;
-    private static final float PLAYER_FADE_DURATION = 1.2f;
+    private static final float PLAYER_DEATH_HOLD_DURATION = 0.95f;
+    private static final float PLAYER_FADE_DURATION = 1.25f;
 
     private final GameManager gameManager;
     private float stateTimer;
@@ -80,7 +81,7 @@ public class GameOverState implements GameState {
             enemies.get(i).render(shapeRenderer);
         }
 
-        float playerAlpha = MathUtils.clamp(1f - stateTimer / PLAYER_FADE_DURATION, 0f, 1f);
+        float playerAlpha = getPlayerAlpha();
         if (playerAlpha > 0.01f) {
             Player player = gameManager.getPlayer();
             float shadowW = player.getWidth() * 0.90f;
@@ -114,13 +115,13 @@ public class GameOverState implements GameState {
             }
         }
 
-        float playerAlpha = MathUtils.clamp(1f - stateTimer / PLAYER_FADE_DURATION, 0f, 1f);
+        float playerAlpha = getPlayerAlpha();
         if (playerAlpha > 0.01f && player.getDirectionalAnimation() != null) {
-            float drawW = 48f;
-            float drawH = 48f;
+            float drawW = player.getSpriteRenderSize();
+            float drawH = drawW;
             float drawX = player.getX() + (player.getWidth() - drawW) * 0.5f;
-            float drawY = player.getY();
-            spriteBatch.setColor(1f, 0.30f, 0.30f, playerAlpha);
+            float drawY = player.getY() - (drawH * 0.12f);
+            spriteBatch.setColor(1f, 0.35f, 0.35f, playerAlpha);
             player.getDirectionalAnimation().draw(spriteBatch, drawX, drawY, drawW, drawH);
             spriteBatch.setColor(Color.WHITE);
         }
@@ -131,6 +132,13 @@ public class GameOverState implements GameState {
                 enemy.render(spriteBatch);
             }
         }
+    }
+
+    private float getPlayerAlpha() {
+        if (stateTimer <= PLAYER_DEATH_HOLD_DURATION) {
+            return 1f;
+        }
+        return MathUtils.clamp(1f - (stateTimer - PLAYER_DEATH_HOLD_DURATION) / PLAYER_FADE_DURATION, 0f, 1f);
     }
 
     private float getCardAlpha() {

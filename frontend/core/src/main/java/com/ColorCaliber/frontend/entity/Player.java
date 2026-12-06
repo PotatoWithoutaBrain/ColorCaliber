@@ -20,16 +20,15 @@ import com.badlogic.gdx.utils.Disposable;
 
 /**
  * Represents the user-controlled Player in ColorCaliber.
- * Rendered using an 8-way walking sprite sheet with dedicated idle animation (skeleton_walk.png).
- * Supports cursor-based aiming, directional facing towards crosshair when stationary,
- * and idle animation when facing down.
+ * Uses the 8-way Star Soldier sprite sheet (run, shooting, death, jump/dodging),
+ * scaled to span roughly 1 isometric grid tile on screen.
  */
 public class Player extends Entity implements Disposable {
     private static final float DEFAULT_SIZE = 32f;
     private static final float BASE_SPEED = 240f;
     private static final float MOVE_ACCEL = 22f;
     private static final float MOVE_DECEL = 18f;
-    private static final float SPRITE_RENDER_SIZE = 48f;
+    private static final float DEFAULT_SPRITE_RENDER_SIZE = 48f;
 
     private static final float ISO_TILE_WIDTH = 64f;
     private static final float ISO_TILE_HEIGHT = 32f;
@@ -112,13 +111,18 @@ public class Player extends Entity implements Disposable {
     }
 
     private void initAnimation() {
-        if (Gdx.files != null && Gdx.files.internal("skeleton_walk.png").exists()) {
-            try {
+        if (Gdx.files == null) {
+            return;
+        }
+        try {
+            if (Gdx.files.internal("star_soldier.png").exists()) {
+                this.directionalAnimation = DirectionalAnimation.createStarSoldier();
+            } else if (Gdx.files.internal("skeleton_walk.png").exists()) {
                 this.directionalAnimation = new DirectionalAnimation("skeleton_walk.png", 64, 64, 0.08f, 0.09f);
-            } catch (Exception e) {
-                Gdx.app.error("Player", "Could not load skeleton_walk.png: " + e.getMessage());
-                this.directionalAnimation = null;
             }
+        } catch (Exception e) {
+            Gdx.app.error("Player", "Could not load player sheet: " + e.getMessage());
+            this.directionalAnimation = null;
         }
     }
 
@@ -151,10 +155,7 @@ public class Player extends Entity implements Disposable {
         }
 
         if (directionalAnimation != null) {
-            directionalAnimation.setFacing(DirectionalAnimation.Direction.DOWN);
-            directionalAnimation.setMoving(false);
-            directionalAnimation.setWalkStateTime(0f);
-            directionalAnimation.setIdleStateTime(0f);
+            directionalAnimation.resetState();
         }
 
         this.lastNotifiedLives = getLives();
@@ -309,18 +310,24 @@ public class Player extends Entity implements Disposable {
                 : DirectionalAnimation.Direction.DOWN;
 
             switch (facing) {
-                case UP_RIGHT: signX =  1; signY =  1; break;
-                case UP_LEFT:  signX = -1; signY =  1; break;
-                case RIGHT:    signX =  1; signY =  0; break;
-                case LEFT:     signX = -1; signY =  0; break;
-                case UP:       signX =  0; signY =  1; break;
+                case UP_RIGHT:   signX =  1; signY =  1; break;
+                case UP_LEFT:    signX = -1; signY =  1; break;
+                case DOWN_RIGHT: signX =  1; signY = -1; break;
+                case DOWN_LEFT:  signX = -1; signY = -1; break;
+                case RIGHT:      signX =  1; signY =  0; break;
+                case LEFT:       signX = -1; signY =  0; break;
+                case UP:         signX =  0; signY =  1; break;
                 case DOWN:
-                default:       signX =  0; signY = -1; break;
+                default:         signX =  0; signY = -1; break;
             }
         }
 
         this.rollDirX = signX;
         this.rollDirY = signY;
+
+        if (directionalAnimation != null) {
+            directionalAnimation.startDodge(rollDirX, rollDirY);
+        }
 
         // Normalize 8-way screen input first so all directions start at unit length 1.0f,
         // then apply 1.35f vertical compensation for the 2:1 rotated diamond grid:
@@ -395,6 +402,9 @@ public class Player extends Entity implements Disposable {
                 rollCooldownTimer = ROLL_COOLDOWN;
                 velX = moveDirX * BASE_SPEED * speedMultiplier * 0.6f;
                 velY = moveDirY * BASE_SPEED * speedMultiplier * 0.6f;
+                if (directionalAnimation != null) {
+                    directionalAnimation.endDodge();
+                }
             }
         } else {
             // Smooth, responsive velocity damping for fluid ground movement
@@ -424,13 +434,10 @@ public class Player extends Entity implements Disposable {
         y = MathUtils.clamp(y, 0f, arenaHeight - height);
         updateBounds();
 
-        // Update animation:
-        // During dodge roll, animate rapidly in the roll direction (placeholder roll effect)
-        // When moving normally, walk in movement direction
-        // When stationary, face crosshair cursor direction (idle if down)
+        // Update animation across 8 angles (jump/dodging, running, shooting, ready idle)
         if (directionalAnimation != null) {
             if (isDodgeRolling) {
-                directionalAnimation.update(delta * 2.8f, rollDirX, rollDirY, rollDirX, rollDirY);
+                directionalAnimation.update(delta, rollDirX, rollDirY, rollDirX, rollDirY);
             } else {
                 float aimDx = targetX - getCenterX();
                 float aimDy = targetY - getCenterY();
@@ -458,8 +465,13 @@ public class Player extends Entity implements Disposable {
         boolean wasReady = weapon.getCooldownTimer() <= 0f;
         weapon.tryFire(gunTipX, gunTipY, aimAngleRad, shootJustPressed, shootHeld,
             bulletPool, arenaWidth, arenaHeight);
-        if (wasReady && weapon.getCooldownTimer() > 0f && tutorialListener != null) {
-            tutorialListener.onPlayerShot(getWeaponDisplayName());
+        if (wasReady && weapon.getCooldownTimer() > 0f) {
+            if (directionalAnimation != null) {
+                directionalAnimation.triggerShoot();
+            }
+            if (tutorialListener != null) {
+                tutorialListener.onPlayerShot(getWeaponDisplayName());
+            }
         }
     }
 
@@ -529,39 +541,59 @@ public class Player extends Entity implements Disposable {
         }
     }
 
+    public void playDeathAnimation() {
+        this.isDodgeRolling = false;
+        this.velX = 0f;
+        this.velY = 0f;
+        if (directionalAnimation != null) {
+            directionalAnimation.triggerDeath();
+        }
+    }
+
+    public void updateDeathAnimation(float delta) {
+        if (directionalAnimation != null) {
+            directionalAnimation.update(delta, 0f, 0f, 0f, 0f);
+        }
+    }
+
+    public float getSpriteRenderSize() {
+        return directionalAnimation != null
+            ? directionalAnimation.getDesiredRenderSize()
+            : DEFAULT_SPRITE_RENDER_SIZE;
+    }
+
     /**
      * SpriteBatch rendering for the animated sprite.
      * Incorporates invincibility shimmer, ghost trail afterimages,
-     * and subtle roll squash/stretch during dodge roll.
+     * and jump/dodge visual polish during dodge roll.
      */
     public void render(SpriteBatch batch) {
         if (directionalAnimation != null) {
-            float drawX = x + (width - SPRITE_RENDER_SIZE) * 0.5f;
-            float drawY = y + dropOffsetY;
+            float renderSize = getSpriteRenderSize();
+            float groundOffset = renderSize * 0.12f;
+            float drawX = x + (width - renderSize) * 0.5f;
+            float drawY = y + dropOffsetY - groundOffset;
 
             // Render ghost trail / afterimages during dodge roll
             if (isDodgeRolling) {
                 for (int i = 0; i < TRAIL_COUNT; i++) {
                     if (trailAlpha[i] > 0.05f) {
                         batch.setColor(0.35f, 0.75f, 1f, trailAlpha[i]);
-                        float gx = trailX[i] + (width - SPRITE_RENDER_SIZE) * 0.5f;
-                        float gy = trailY[i];
-                        directionalAnimation.draw(batch, gx, gy, SPRITE_RENDER_SIZE, SPRITE_RENDER_SIZE);
+                        float gx = trailX[i] + (width - renderSize) * 0.5f;
+                        float gy = trailY[i] - groundOffset;
+                        directionalAnimation.draw(batch, gx, gy, renderSize, renderSize);
                     }
                 }
             }
 
-            // Roll visual silhouette: slight crouch/tumble scale during mid-roll
-            float renderW = SPRITE_RENDER_SIZE;
-            float renderH = SPRITE_RENDER_SIZE;
+            float renderW = renderSize;
+            float renderH = renderSize;
 
             if (isDodgeRolling) {
                 float progress = Math.min(1f, rollTimer / ROLL_DURATION);
-                float squash = MathUtils.sin(progress * MathUtils.PI);
-                renderH = SPRITE_RENDER_SIZE * (1f - squash * 0.22f);
-                renderW = SPRITE_RENDER_SIZE * (1f + squash * 0.15f);
-                drawX = x + (width - renderW) * 0.5f;
-                // Invincibility shimmer color (cyan/white glow)
+                float arc = MathUtils.sin(progress * MathUtils.PI);
+                // Slight jump lift + cyan shimmer while Star Soldier plays its jump/dodge band
+                drawY += arc * 8f;
                 batch.setColor(0.70f, 0.90f, 1f, 0.95f);
             } else if (spawnTintActive) {
                 batch.setColor(0.75f, 0.96f, 1.0f, 0.95f);

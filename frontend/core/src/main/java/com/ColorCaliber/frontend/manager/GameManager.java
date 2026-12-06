@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend.manager;
 
 import com.ColorCaliber.frontend.entity.Bullet;
 import com.ColorCaliber.frontend.entity.Enemy;
+import com.ColorCaliber.frontend.entity.FarrelPet;
 import com.ColorCaliber.frontend.entity.Player;
 import com.ColorCaliber.frontend.grid.ColourGridArena;
 import com.ColorCaliber.frontend.hud.HudEventListener;
@@ -37,8 +38,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     public static final int MAX_ROUNDS = 5;
     public static final int WEAPON_UPGRADE_THRESHOLD = 999;
     public static final int WEAPON_SHOP_UNLOCK_ROUND = 3;
+    public static final int FARREL_SHOP_UNLOCK_ROUND = 5;
     public static final int SHOTGUN_COST = 30;
     public static final int SMG_COST = 30;
+    public static final int FARREL_COST = 10;
     public static final float LEVEL_1_BPM = 100f;
     public static final float BPM_INCREMENT_PER_LEVEL = 10f;
     public static final int BEAT_SUBDIVISIONS = 1;
@@ -50,6 +53,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private final LevelPacingController levelPacingController;
     private GameState gameState;
     private final Player player;
+    private final FarrelPet farrelPet;
     private final ColourGridArena gridArena;
     private final BeatTracker beatTracker;
     private final SynthwaveBackground synthwaveBackground;
@@ -64,6 +68,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
     private int score;
     private int nextLevelUpPointTarget;
     private boolean weaponChoiceAvailable;
+    private boolean farrelUnlocked;
 
     private float elapsedTime;
     private float bestCompletionTime;
@@ -89,6 +94,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.hudListener = this.hudFacade;
         this.player = new Player(ARENA_WIDTH * 0.5f - 16f, 220f, ARENA_WIDTH, ARENA_HEIGHT);
         this.player.setHudListener(this.hudListener);
+        this.farrelPet = new FarrelPet();
         this.bestCompletionTime = -1f;
         this.highScore = 0;
 
@@ -110,6 +116,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         this.score = 0;
         this.nextLevelUpPointTarget = 999;
         this.weaponChoiceAvailable = false;
+        this.farrelUnlocked = false;
         this.elapsedTime = 0f;
         this.finalScore = 0;
         this.statusNotification = null;
@@ -121,6 +128,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         levelPacingController.reset();
         hudFacade.resetForCombat();
         player.reset(ARENA_WIDTH * 0.5f - 16f, 220f);
+        farrelPet.deactivate();
         gridArena.getDotMatrixWalls().reset();
 
         roundManager.startFirstRound();
@@ -175,6 +183,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public void updateDeathSequence(float delta) {
         gridArena.updateDeathSequence(delta);
+        player.updateDeathAnimation(delta);
         List<Enemy> activeEnemies = enemyPool.getActiveObjects();
         for (int i = 0; i < activeEnemies.size(); i++) {
             Enemy enemy = activeEnemies.get(i);
@@ -198,6 +207,11 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         player.update(delta);
         gridArena.clampToIsometricStage(player);
         player.handleShooting(bulletPool);
+        farrelPet.update(
+            delta, player, enemyPool, bulletPool,
+            levelPacingController.isCombatActive(),
+            ARENA_WIDTH, ARENA_HEIGHT
+        );
 
         if (player.isDead()) {
             onPlayerDeath();
@@ -321,6 +335,8 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
         if (canBuyWeapon()) {
             showNotification("+100! Diamonds: " + globalDiamonds + " — Press [1] Shotgun (30) or [2] SMG (30)!", 2.5f);
+        } else if (canBuyFarrel()) {
+            showNotification("+100! Gems: " + globalDiamonds + " — Press [3] Farrel Yanuar (10 Gems)!", 2.5f);
         } else {
             showNotification("+100! Diamonds: " + globalDiamonds, 1.5f);
         }
@@ -330,11 +346,42 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         return getCurrentRound() >= WEAPON_SHOP_UNLOCK_ROUND && !player.isWeaponUpgraded();
     }
 
+    public boolean isFarrelAvailableInShop() {
+        return getCurrentRound() >= FARREL_SHOP_UNLOCK_ROUND && !farrelUnlocked;
+    }
+
     public boolean canBuyWeapon() {
         return isWeaponShopUnlocked() && globalDiamonds >= Math.min(SHOTGUN_COST, SMG_COST);
     }
 
+    public boolean canBuyFarrel() {
+        return isFarrelAvailableInShop() && globalDiamonds >= FARREL_COST;
+    }
+
     public void selectWeaponUpgrade(int option) {
+        if (option == 3) {
+            if (farrelUnlocked) {
+                showNotification("FARREL YANUAR PET ALREADY ACTIVE!", 1.8f);
+                return;
+            }
+            if (getCurrentRound() < FARREL_SHOP_UNLOCK_ROUND) {
+                showNotification("Farrel Yanuar Pet unlocks after Stage 4!", 2.0f);
+                return;
+            }
+            if (globalDiamonds < FARREL_COST) {
+                showNotification("Need " + FARREL_COST + " Gems for Farrel Yanuar Pet! (Have " + globalDiamonds + ")", 2.0f);
+                return;
+            }
+            globalDiamonds -= FARREL_COST;
+            farrelUnlocked = true;
+            farrelPet.activate(player.getCenterX(), player.getY() + 28f);
+            hudListener.onDiamondsChanged(globalDiamonds);
+            refreshShopPrompt();
+            AudioManager.getInstance().playUpgradeSound();
+            showNotification("SUMMONED FARREL YANUAR PET! (-" + FARREL_COST + " Gems)", 3.0f);
+            return;
+        }
+
         if (!isWeaponShopUnlocked()) return;
 
         if (option == 1) {
@@ -391,6 +438,7 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         bulletPool.freeAll();
         this.cameraShakeIntensity = 0f;
         levelPacingController.reset();
+        player.playDeathAnimation();
         List<Enemy> activeEnemies = enemyPool.getActiveObjects();
         for (int i = 0; i < activeEnemies.size(); i++) {
             activeEnemies.get(i).onPlayerDied();
@@ -449,10 +497,20 @@ public class GameManager implements ColourGridArena.BlueGridListener {
         if (hudFacade == null) {
             return;
         }
-        if (isWeaponShopUnlocked()) {
+        boolean weaponShop = isWeaponShopUnlocked();
+        boolean farrelShop = isFarrelAvailableInShop();
+        if (weaponShop && farrelShop) {
+            String shopText = "SHOP: [1] SHOTGUN (" + SHOTGUN_COST
+                + ")  |  [2] SMG (" + SMG_COST
+                + ")  |  [3] FARREL PET (" + FARREL_COST + " GEMS)";
+            hudFacade.setWeaponShopPrompt(shopText, canBuyWeapon() || canBuyFarrel());
+        } else if (weaponShop) {
             String shopText = "GUN SHOP: [1] SHOTGUN (" + SHOTGUN_COST
                 + " DIAMONDS)  |  [2] SMG (" + SMG_COST + " DIAMONDS)";
             hudFacade.setWeaponShopPrompt(shopText, canBuyWeapon());
+        } else if (farrelShop) {
+            String shopText = "ITEM SHOP: [3] FARREL YANUAR PET (" + FARREL_COST + " GEMS)";
+            hudFacade.setWeaponShopPrompt(shopText, canBuyFarrel());
         } else {
             hudFacade.setWeaponShopPrompt(null, false);
         }
@@ -493,6 +551,10 @@ public class GameManager implements ColourGridArena.BlueGridListener {
 
     public Player getPlayer() {
         return player;
+    }
+
+    public FarrelPet getFarrelPet() {
+        return farrelPet;
     }
 
     public ColourGridArena getGridArena() {

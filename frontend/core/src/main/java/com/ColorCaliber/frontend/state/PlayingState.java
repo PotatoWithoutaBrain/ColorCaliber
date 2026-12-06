@@ -64,6 +64,9 @@ public class PlayingState implements GameState {
                 gameManager.selectWeaponUpgrade(2);
             }
         }
+        if (gameManager.isFarrelAvailableInShop() && Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) {
+            gameManager.selectWeaponUpgrade(3);
+        }
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
             gameManager.jumpToLevel(1);
@@ -114,6 +117,7 @@ public class PlayingState implements GameState {
         );
 
         player.render(shapeRenderer);
+        gameManager.getFarrelPet().render(shapeRenderer);
         gameManager.getLevelPacingController().renderLightBeams(shapeRenderer);
     }
 
@@ -138,7 +142,13 @@ public class PlayingState implements GameState {
             }
         }
 
+        if (gameManager.getFarrelPet().isActive() && gameManager.getFarrelPet().getY() > player.getY()) {
+            gameManager.getFarrelPet().render(spriteBatch);
+        }
         player.render(spriteBatch);
+        if (gameManager.getFarrelPet().isActive() && gameManager.getFarrelPet().getY() <= player.getY()) {
+            gameManager.getFarrelPet().render(spriteBatch);
+        }
 
         // Draw alive enemies in front of the player (lower or equal Y)
         for (int i = 0; i < enemies.size(); i++) {

@@ -9,6 +9,7 @@ public enum BulletStyle {
     PLAYER_GUN(true, 1.35f, 0f),          // Part 3B Cyan neon bolt/orb
     PLAYER_SMG(true, 1.05f, 0f),          // Part 3B Neon Green rapid needle/dart
     PLAYER_SHOTGUN(true, 1.45f, 0f),      // Part 3A Gold/Orange chunky spread shard
+    PET_FARREL(true, 1.40f, 0f),          // Part 3C Lavender/Violet companion plasma bolt
 
     // Enemy Tiers — Part 4 ONLY
     ENEMY_BASIC(false, 1.15f, 220f),      // Part 4A Crimson energy ring/orb (Enemy 1)
