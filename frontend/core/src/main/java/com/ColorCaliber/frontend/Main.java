@@ -212,6 +212,9 @@ public class Main extends ApplicationAdapter {
             crosshairTexture.dispose();
         }
         if (gameManager != null) {
+            if (gameManager.getStateManager() != null) {
+                gameManager.getStateManager().setState(null);
+            }
             if (gameManager.getLevelPacingController() != null) {
                 gameManager.getLevelPacingController().dispose();
             }

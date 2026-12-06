@@ -24,7 +24,7 @@ public class RoundFourState extends AbstractRoundState {
 
     @Override
     public String getMusicPath() {
-        return "music/BGM_Level_4.mp3";
+        return "music/BGM_Level_4.ogg";
     }
 
     @Override
