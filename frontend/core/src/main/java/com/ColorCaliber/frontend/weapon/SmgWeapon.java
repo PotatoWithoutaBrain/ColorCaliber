@@ -1,6 +1,7 @@
 package com.ColorCaliber.frontend.weapon;
 
 import com.ColorCaliber.frontend.entity.BulletStyle;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
@@ -32,6 +33,7 @@ public class SmgWeapon extends Weapon {
                 arenaWidth, arenaHeight
             );
             cooldownTimer = fireDelay;
+            AudioManager.getInstance().playShootSound();
         }
     }
 }

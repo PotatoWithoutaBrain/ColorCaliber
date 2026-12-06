@@ -2,6 +2,7 @@ package com.ColorCaliber.frontend.state.boss;
 
 import com.ColorCaliber.frontend.entity.Enemy;
 import com.ColorCaliber.frontend.entity.Player;
+import com.ColorCaliber.frontend.manager.AudioManager;
 import com.ColorCaliber.frontend.manager.GameManager;
 import com.ColorCaliber.frontend.pool.BulletPool;
 
@@ -44,6 +45,7 @@ public class BossPhaseTwoEnragedState implements BossPhaseState {
         GameManager gm = GameManager.getInstance();
         gm.showNotification("BOSS ENRAGED! PHASE 2 — OVERDRIVE!", 2.8f);
         gm.getGridArena().triggerStageSynthwaveFlash(0.45f);
+        AudioManager.getInstance().playBossEnrageSound();
     }
 
     @Override
@@ -57,6 +59,7 @@ public class BossPhaseTwoEnragedState implements BossPhaseState {
                 layeredComboB.execute(boss, player, bulletPool, arenaWidth, arenaHeight);
             }
             comboToggle++;
+            AudioManager.getInstance().playBossShootSound();
             attackTimer = ATTACK_INTERVAL;
         }
 
@@ -70,6 +73,7 @@ public class BossPhaseTwoEnragedState implements BossPhaseState {
                 new TriggerWaterDropletRippleCommand(14, 4).execute(gameManager);
                 new TriggerWaterDropletRippleCommand(4, 4).execute(gameManager);
             }
+            AudioManager.getInstance().playBossRippleSound();
             rippleSetIndex++;
             rippleTimer = RIPPLE_INTERVAL;
         }

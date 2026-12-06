@@ -69,22 +69,40 @@ public class AudioManager implements Disposable {
     }
 
     public void playSound(String internalPath, float volumeMultiplier) {
+        playSound(internalPath, volumeMultiplier, 1.0f);
+    }
+
+    public void playSound(String internalPath, float volumeMultiplier, float pitch) {
         if (sfxMuted) return;
 
         Sound sound = getOrLoadSound(internalPath);
         if (sound != null) {
-            sound.play(sfxVolume * volumeMultiplier);
+            sound.play(sfxVolume * volumeMultiplier, pitch, 0f);
+        }
+    }
+
+    private void playSoundWithFallback(String primaryPath, String fallbackPath, float volumeMultiplier, float fallbackPitch) {
+        if (sfxMuted) return;
+
+        Sound primary = getOrLoadSound(primaryPath);
+        if (primary != null) {
+            primary.play(sfxVolume * volumeMultiplier, 1.0f, 0f);
+            return;
+        }
+        Sound fallback = getOrLoadSound(fallbackPath);
+        if (fallback != null) {
+            fallback.play(sfxVolume * volumeMultiplier, fallbackPitch, 0f);
         }
     }
 
     // Quick helpers for frequent gameplay events
 
     public void playShootSound() {
-        playSound("sounds/shoot.wav", 0.7f);
+        playSound("sounds/shoot.wav", 0.1f);
     }
 
     public void playDodgeRollSound() {
-        playSound("sounds/dodge_roll.wav", 0.8f);
+        playSound("sounds/dodge_roll.wav", 0.5f);
     }
 
     public void playEnemyHitSound() {
@@ -100,7 +118,7 @@ public class AudioManager implements Disposable {
     }
 
     public void playPlayerDeathSound() {
-        playSound("sounds/player_death.wav", 1.0f);
+        playSoundWithFallback("sounds/player_death.wav", "sounds/player_hurt.wav", 1.0f, 0.65f);
     }
 
     public void playBluePointCollectSound() {
@@ -109,6 +127,48 @@ public class AudioManager implements Disposable {
 
     public void playUpgradeSound() {
         playSound("sounds/upgrade.wav", 1.0f);
+    }
+
+    // Enemy & Boss attack SFX (uses dedicated .wav if present, otherwise pitch-shifted existing SFX)
+
+    public void playEnemy1ShootSound() {
+        playSoundWithFallback("sounds/enemy_1_shoot.wav", "sounds/shoot.wav", 0.08f, 0.78f);
+    }
+
+    public void playEnemy2CircleSound() {
+        playSoundWithFallback("sounds/enemy_2_circle.wav", "sounds/dodge_roll.wav", 0.35f, 1.25f);
+    }
+
+    public void playEnemy2BurstSound() {
+        playSoundWithFallback("sounds/enemy_2_burst.wav", "sounds/shoot.wav", 0.08f, 1.35f);
+    }
+
+    public void playEnemy3ChargeSound() {
+        playSoundWithFallback("sounds/enemy_3_charge.wav", "sounds/pickup.wav", 0.35f, 0.70f);
+    }
+
+    public void playEnemy3LaserSound() {
+        playSoundWithFallback("sounds/enemy_3_laser.wav", "sounds/dodge_roll.wav", 0.50f, 0.65f);
+    }
+
+    public void playEnemy4ShootSound() {
+        playSoundWithFallback("sounds/enemy_4_shoot.wav", "sounds/shoot.wav", 0.12f, 0.58f);
+    }
+
+    public void playEnemy4Phase2Sound() {
+        playSoundWithFallback("sounds/enemy_4_phase2.wav", "sounds/upgrade.wav", 0.85f, 0.70f);
+    }
+
+    public void playBossShootSound() {
+        playSoundWithFallback("sounds/boss_shoot.wav", "sounds/shoot.wav", 0.14f, 0.52f);
+    }
+
+    public void playBossRippleSound() {
+        playSoundWithFallback("sounds/boss_ripple.wav", "sounds/dodge_roll.wav", 0.45f, 0.55f);
+    }
+
+    public void playBossEnrageSound() {
+        playSoundWithFallback("sounds/boss_enrage.wav", "sounds/upgrade.wav", 1.0f, 0.60f);
     }
 
     // --- Background Music ---
