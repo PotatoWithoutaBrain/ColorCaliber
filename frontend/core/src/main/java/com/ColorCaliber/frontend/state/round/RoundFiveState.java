@@ -25,10 +25,7 @@ public class RoundFiveState extends AbstractRoundState {
 
     @Override
     public String getMusicPath() {
-        if (Gdx.files != null && Gdx.files.internal("music/BGM_Level_5.mp3").exists()) {
-            return "music/BGM_Level_5.mp3";
-        }
-        return "music/BGM_Level_4.mp3";
+        return "music/BGM_Level_5.ogg";
     }
 
     @Override
